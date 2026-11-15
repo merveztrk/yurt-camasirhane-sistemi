@@ -1,0 +1,145 @@
+@model List<YurtCamasirhaneAdmin.Models.Randevu>
+@{
+    ViewData["Title"] = "Yurt-Time Çizelgesi";
+    DateTime secilenTarih = ViewBag.SecilenTarih;
+    var seanslar = ViewBag.Seanslar as List<string> ?? new List<string>();
+    var personeller = ViewBag.Personeller as List<string> ?? new List<string>();
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h3 class="fw-bold mb-0">Yurt-Time Nöbet ve Saat Atama Çizelgesi</h3>
+    <form method="get" class="d-flex gap-2">
+        <input type="date" name="tarih" value="@secilenTarih.ToString("yyyy-MM-dd")" class="form-control" />
+        <button type="submit" class="btn btn-primary">Tarihi Getir</button>
+    </form>
+</div>
+
+<div class="row g-3 mb-4">
+    <!-- SOL KUTU: Dönemlik Yurt-Time Görevlileri Yönetimi -->
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-secondary text-white fw-bold">
+                <i class="bi bi-person-badge"></i> Dönemlik Yurt-Time Öğrencileri
+            </div>
+            <div class="card-body">
+                <form asp-action="YurtTimePersonelEkle" method="post" class="d-flex gap-2 mb-3">
+                    <input type="hidden" name="tarih" value="@secilenTarih.ToString("yyyy-MM-dd")" />
+                    <input type="text" name="yeniAdSoyad" class="form-control form-control-sm" placeholder="Ad Soyad (Örn: Seda Yılmaz)" required />
+                    <button type="submit" class="btn btn-sm btn-dark text-nowrap">+ Listeye Ekle</button>
+                </form>
+
+                <div class="d-flex flex-wrap gap-2">
+                    @foreach (var p in personeller)
+                    {
+                        <span class="badge bg-light text-dark border d-inline-flex align-items-center gap-2 py-2 px-2">
+                            @p
+                            <form asp-action="YurtTimePersonelSil" method="post" class="d-inline" onsubmit="return confirm('@p isimli öğrenciyi Yurt-Time listesinden çıkarmak istiyor musunuz?');">
+                                <input type="hidden" name="adSoyad" value="@p" />
+                                <input type="hidden" name="tarih" value="@secilenTarih.ToString("yyyy-MM-dd")" />
+                                <button type="submit" class="btn-close" style="font-size: 0.6rem;"></button>
+                            </form>
+                        </span>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SAĞ KUTU: Seçmeli Listeden Nöbet Saati Atama -->
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-dark text-white fw-bold">
+                <i class="bi bi-plus-circle"></i> Yurt-Time Öğrencisine Nöbet Saati Ata
+            </div>
+            <div class="card-body">
+                <form asp-action="YurtTimeEkle" method="post" class="row g-2 align-items-end">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold">Tarih</label>
+                        <input type="date" name="tarih" value="@secilenTarih.ToString("yyyy-MM-dd")" class="form-control" required />
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold">Seans Saati</label>
+                        <select name="seansSaati" class="form-select" required>
+                            @foreach (var s in seanslar)
+                            {
+                                <option value="@s">@s</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label small fw-semibold">Yurt-Time Öğrencisi Seçin</label>
+                        <select name="ogrenciAdSoyad" class="form-select" required>
+                            @if (!personeller.Any())
+                            {
+                                <option value="">Önce soldan öğrenci ekleyin</option>
+                            }
+                            @foreach (var p in personeller)
+                            {
+                                <option value="@p">@p</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12 mt-3">
+                        <button type="submit" class="btn btn-success w-100 fw-bold" @(personeller.Any() ? "" : "disabled")>
+                            Seçili Öğrenciye Nöbet Ata
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Seçilen Günün Yurt-Time Nöbet Listesi -->
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white fw-bold">
+        @secilenTarih.ToString("dd MMMM yyyy") — Görevli Yurt-Time Listesi
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Seans Saati</th>
+                    <th>Yurt-Time Öğrencisi</th>
+                    <th>Durum</th>
+                    <th class="text-end">Yoklama / İşlem</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr>
+                        <td colspan="4" class="text-center text-muted py-4">Seçilen tarihte atanmış Yurt-Time nöbeti bulunmuyor.</td>
+                    </tr>
+                }
+                @foreach (var r in Model)
+                {
+                    <tr>
+                        <td class="fw-bold"><span class="badge bg-primary fs-6">@r.SeansSaati</span></td>
+                        <td class="fw-semibold">@r.OgrenciAdSoyad</td>
+                        <td>
+                            @if (r.Durum == RandevuDurumu.Aktif) { <span class="badge bg-info text-dark">Planlandı</span> }
+                            else if (r.Durum == RandevuDurumu.Tamamlandi) { <span class="badge bg-success">Nöbete Geldi</span> }
+                            else if (r.Durum == RandevuDurumu.Gelmedi) { <span class="badge bg-danger">Gelmedi</span> }
+                            else { <span class="badge bg-secondary">İptal</span> }
+                        </td>
+                        <td class="text-end">
+                            <form asp-action="RandevuDurum" method="post" class="d-inline">
+                                <input type="hidden" name="id" value="@r.Id" />
+                                <input type="hidden" name="tarih" value="@secilenTarih.ToString("yyyy-MM-dd")" />
+                                <button type="submit" name="durum" value="Tamamlandi" class="btn btn-sm btn-outline-success">Geldi</button>
+                                <button type="submit" name="durum" value="Gelmedi" class="btn btn-sm btn-outline-warning">Gelmedi</button>
+                                <button type="submit" name="durum" value="IptalEdildi" class="btn btn-sm btn-outline-secondary">İptal</button>
+                            </form>
+                            <form asp-action="YurtTimeSil" method="post" class="d-inline" onsubmit="return confirm('Bu nöbet kaydını silmek istediğinize emin misiniz?');">
+                                <input type="hidden" name="id" value="@r.Id" />
+                                <input type="hidden" name="tarih" value="@secilenTarih.ToString("yyyy-MM-dd")" />
+                                <button type="submit" class="btn btn-sm btn-outline-danger ms-1"><i class="bi bi-trash"></i></button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
