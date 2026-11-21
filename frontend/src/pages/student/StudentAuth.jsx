@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Mail, Lock, User, AlertCircle, Eye, EyeOff, Check, X, ShieldCheck } from 'lucide-react';
+import { Mail, Lock, User, AlertCircle, Eye, EyeOff, Check, X, ShieldCheck, FileText } from 'lucide-react';
 import { loginStudent, registerStudent } from '../../services/studentApi';
 
 // KVKK Teknik Tedbirler Rehberine Uygun Parola Kuralları
@@ -40,9 +40,13 @@ export default function StudentAuth({ onLoginSuccess }) {
     const [password, setPassword] = useState('');
     const [showPassword, setShowPassword] = useState(false);
 
-    // KVKK Aydınlatma Metni Onay Durumu
+    // 1. KVKK Aydınlatma Metni Onay Durumu
     const [kvkkAccepted, setKvkkAccepted] = useState(false);
     const [showKvkkModal, setShowKvkkModal] = useState(false);
+
+    // 2. Kullanım Koşulları Onay Durumu
+    const [termsAccepted, setTermsAccepted] = useState(false);
+    const [showTermsModal, setShowTermsModal] = useState(false);
 
     const isPasswordStrong = PASSWORD_RULES.every((rule) => rule.test(password));
 
@@ -80,10 +84,15 @@ export default function StudentAuth({ onLoginSuccess }) {
             return;
         }
 
+        // 5. Kullanım Koşulları Onay Kontrolü (Sadece Kayıt Ekranında)
+        if (!isLogin && !termsAccepted) {
+            setErrorMessage('Kayıt talebi oluşturabilmek için Kullanım Koşulları onay kutusunu işaretlemelisiniz.');
+            return;
+        }
+
         setIsLoading(true);
         try {
             if (!isLogin) {
-                // Kayıt talebini studentApi üzerinden gönder
                 const res = await registerStudent({
                     fullName: fullName.trim(),
                     email: email.trim().toLowerCase(),
@@ -95,7 +104,6 @@ export default function StudentAuth({ onLoginSuccess }) {
                     setErrorMessage(res.message || 'Kayıt talebi oluşturulamadı.');
                 }
             } else {
-                // Giriş isteğini studentApi üzerinden gönder
                 const res = await loginStudent({
                     email: email.trim().toLowerCase(),
                     password
@@ -146,7 +154,7 @@ export default function StudentAuth({ onLoginSuccess }) {
                     </div>
                 )}
 
-                {/* Belgedeki Zorunlu İdari Onay Uyarısı */}
+                {/* Zorunlu İdari Onay Uyarısı */}
                 {showWarning && !isLogin && (
                     <div className="bg-amber-50 border-l-4 border-amber-500 p-4 mb-5 rounded-r-md">
                         <div className="flex items-start">
@@ -236,26 +244,50 @@ export default function StudentAuth({ onLoginSuccess }) {
                         )}
                     </div>
 
-                    {/* KVKK Aydınlatma Metni Onay Kutusu (Sadece Kayıt Ekranında) */}
+                    {/* ALT ALTA İKİ AYRI ONAY KUTUSU (Sadece Kayıt Ekranında) */}
                     {!isLogin && (
-                        <div className="flex items-start space-x-2.5 pt-1">
-                            <input
-                                id="kvkk-checkbox"
-                                type="checkbox"
-                                checked={kvkkAccepted}
-                                onChange={(e) => setKvkkAccepted(e.target.checked)}
-                                className="mt-1 h-4 w-4 text-pink-600 border-gray-300 rounded focus:ring-pink-500 cursor-pointer"
-                            />
-                            <label htmlFor="kvkk-checkbox" className="text-xs text-gray-600 leading-relaxed">
-                                <button
-                                    type="button"
-                                    onClick={() => setShowKvkkModal(true)}
-                                    className="text-pink-600 font-bold underline hover:text-pink-800 cursor-pointer"
-                                >
-                                    6698 Sayılı KVKK Aydınlatma Metni
-                                </button>
-                                &apos;ni okudum; kişisel verilerimin veri minimizasyonu ilkesiyle işlenmesini onaylıyorum.
-                            </label>
+                        <div className="space-y-2.5 pt-1">
+                            {/* 1. KVKK Aydınlatma Metni */}
+                            <div className="flex items-start space-x-2.5">
+                                <input
+                                    id="kvkk-checkbox"
+                                    type="checkbox"
+                                    checked={kvkkAccepted}
+                                    onChange={(e) => setKvkkAccepted(e.target.checked)}
+                                    className="mt-0.5 h-4 w-4 text-pink-600 border-gray-300 rounded focus:ring-pink-500 cursor-pointer flex-shrink-0"
+                                />
+                                <label htmlFor="kvkk-checkbox" className="text-xs text-gray-600 leading-relaxed">
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowKvkkModal(true)}
+                                        className="text-pink-600 font-bold underline hover:text-pink-800 cursor-pointer"
+                                    >
+                                        6698 Sayılı KVKK Aydınlatma Metni
+                                    </button>
+                                    &apos;ni okudum; kişisel verilerimin veri minimizasyonu ilkesiyle işlenmesini onaylıyorum.
+                                </label>
+                            </div>
+
+                            {/* 2. Kullanım Koşulları */}
+                            <div className="flex items-start space-x-2.5">
+                                <input
+                                    id="terms-checkbox"
+                                    type="checkbox"
+                                    checked={termsAccepted}
+                                    onChange={(e) => setTermsAccepted(e.target.checked)}
+                                    className="mt-0.5 h-4 w-4 text-pink-600 border-gray-300 rounded focus:ring-pink-500 cursor-pointer flex-shrink-0"
+                                />
+                                <label htmlFor="terms-checkbox" className="text-xs text-gray-600 leading-relaxed">
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowTermsModal(true)}
+                                        className="text-pink-600 font-bold underline hover:text-pink-800 cursor-pointer"
+                                    >
+                                        Beyhekim KYK Çamaşırhane Kullanım Koşulları
+                                    </button>
+                                    &apos;nı okudum, kabul ediyorum.
+                                </label>
+                            </div>
                         </div>
                     )}
 
@@ -263,8 +295,8 @@ export default function StudentAuth({ onLoginSuccess }) {
                         type="submit"
                         disabled={isLoading}
                         className={`w-full font-bold py-3 rounded-lg transition-colors shadow-lg shadow-pink-200 ${isLoading
-                                ? 'bg-pink-400 text-white cursor-wait'
-                                : 'bg-pink-600 text-white hover:bg-pink-700 cursor-pointer'
+                            ? 'bg-pink-400 text-white cursor-wait'
+                            : 'bg-pink-600 text-white hover:bg-pink-700 cursor-pointer'
                             }`}
                     >
                         {isLoading
@@ -293,7 +325,7 @@ export default function StudentAuth({ onLoginSuccess }) {
 
             </div>
 
-            {/* KVKK AYDINLATMA METNİ PENCERESİ (MODAL) */}
+            {/* 1. KVKK AYDINLATMA METNİ PENCERESİ (MODAL) */}
             {showKvkkModal && (
                 <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
                     <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
@@ -333,6 +365,58 @@ export default function StudentAuth({ onLoginSuccess }) {
                                 className="px-4 py-2 bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold rounded-lg cursor-pointer"
                             >
                                 Okudum, Onaylıyorum
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* 2. KULLANIM KOŞULLARI PENCERESİ (MODAL) */}
+            {showTermsModal && (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+                    <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+                        <div className="flex items-center justify-between border-b pb-3">
+                            <h3 className="text-lg font-bold text-gray-800 flex items-center">
+                                <FileText className="w-5 h-5 text-pink-600 mr-2" />
+                                Beyhekim KYK Kullanım Koşulları
+                            </h3>
+                            <button
+                                type="button"
+                                onClick={() => setShowTermsModal(false)}
+                                className="text-gray-400 hover:text-gray-600 cursor-pointer"
+                            >
+                                <X className="w-5 h-5" />
+                            </button>
+                        </div>
+
+                        <div className="text-xs text-gray-600 space-y-2.5 max-h-64 overflow-y-auto pr-1 leading-relaxed">
+                            <p>
+                                <strong>1. Kota, Takvim ve İptal Kuralları:</strong> Her öğrencinin haftalık 2 yıkama ve 2 kurutma hakkı bulunmaktadır. Çamaşırhane Pazar günleri kapalıdır ve kotalar her Pazartesi gece 00:00&apos;da yenilenir. Randevu iptalleri başlangıç saatine en az 1 saat kala yapılmalıdır.
+                            </p>
+                            <p>
+                                <strong>2. Zamanında Boşaltma Yükümlülüğü:</strong> Yıkama veya kurutma programı tamamlandığında çamaşırlar makinede bekletilmemeli, sıradaki öğrencinin mağdur olmaması için sistem üzerinden &quot;Makineyi Boşalttım&quot; onayı verilmelidir.
+                            </p>
+                            <p>
+                                <strong>3. Hesap Devri Yasağı:</strong> Her öğrenci yalnızca yurt yönetimi tarafından onaylanmış kendi hesabını kullanabilir; haftalık kullanım hakları başka bir öğrenciye devredilemez.
+                            </p>
+                            <p>
+                                <strong>4. Cihaz Kullanımı ve Arıza Bildirimi:</strong> Makinelere kapasite üstü yükleme yapılmamalı, ceplerde unutulan sert cisimlerden kaynaklı hasarlardan kaçınılmalı ve fark edilen arızalar sistemdeki &quot;Arıza Bildir&quot; bölümünden yönetime iletilmelidir.
+                            </p>
+                            <p>
+                                <strong>5. İdari Yaptırım Yetkisi:</strong> Belirlenen kuralların ihlali veya sistemin suistimali durumunda yurt yönetimi öğrencinin randevu alma yetkisini geçici olarak askıya alma hakkını saklı tutar.
+                            </p>
+                        </div>
+
+                        <div className="pt-2 flex justify-end space-x-3">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setTermsAccepted(true);
+                                    setShowTermsModal(false);
+                                }}
+                                className="px-4 py-2 bg-pink-600 hover:bg-pink-700 text-white text-xs font-bold rounded-lg cursor-pointer"
+                            >
+                                Okudum, Kabul Ediyorum
                             </button>
                         </div>
                     </div>

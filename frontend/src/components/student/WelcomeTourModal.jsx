@@ -28,10 +28,13 @@ const TOUR_STEPS = [
     }
 ];
 
-export default function WelcomeTourModal({ isOpen, onClose, isDarkMode }) {
+export default function WelcomeTourModal({ isOpen, onClose, theme = 'pink' }) {
     const [currentStep, setCurrentStep] = useState(0);
 
     if (!isOpen) return null;
+
+    const isDark = theme === 'dark';
+    const isLightGreen = theme === 'light';
 
     const stepData = TOUR_STEPS[currentStep];
     const StepIcon = stepData.icon;
@@ -44,23 +47,31 @@ export default function WelcomeTourModal({ isOpen, onClose, isDarkMode }) {
     };
 
     return (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50">
+        <div className="fixed inset-0 bg-black/65 backdrop-blur-xs flex items-center justify-center p-4 z-50">
             <div
-                className={`rounded-2xl max-w-md w-full p-6 shadow-2xl transition-colors duration-300 ${isDarkMode ? 'bg-gray-800 text-gray-100 border border-gray-700' : 'bg-white text-gray-800'
+                className={`rounded-2xl max-w-md w-full p-6 shadow-2xl transition-colors duration-300 ${isDark
+                    ? 'bg-[#1C1F1D] text-[#F1F5F2] border border-[#2D332F]'
+                    : 'bg-white text-gray-800'
                     }`}
             >
                 {/* Üst Başlık ve Kapat Butonu */}
-                <div className="flex items-center justify-between border-b pb-3 border-gray-200 dark:border-gray-700">
+                <div className={`flex items-center justify-between border-b pb-3 ${isDark ? 'border-[#2D332F]' : 'border-gray-200'}`}>
                     <div className="flex items-center space-x-2">
-                        <Sparkles className="w-5 h-5 text-pink-600" />
-                        <span className="text-xs font-bold uppercase tracking-wider text-pink-600">
+                        <Sparkles
+                            className={`w-5 h-5 ${isDark ? 'text-[#9BD4B0]' : isLightGreen ? 'text-[#4E966C]' : 'text-pink-600'
+                                }`}
+                        />
+                        <span
+                            className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-[#9BD4B0]' : isLightGreen ? 'text-[#4E966C]' : 'text-pink-600'
+                                }`}
+                        >
                             Kullanım Rehberi ({stepData.stepNumber} / {TOUR_STEPS.length})
                         </span>
                     </div>
                     <button
                         type="button"
                         onClick={handleFinish}
-                        className="text-gray-400 hover:text-gray-600 cursor-pointer"
+                        className="text-gray-400 hover:text-gray-500 cursor-pointer"
                         title="Kapat"
                     >
                         <X className="w-5 h-5" />
@@ -70,7 +81,11 @@ export default function WelcomeTourModal({ isOpen, onClose, isDarkMode }) {
                 {/* Adım İçeriği */}
                 <div className="py-6 text-center space-y-4">
                     <div
-                        className={`w-16 h-16 rounded-2xl mx-auto flex items-center justify-center ${isDarkMode ? 'bg-pink-950/70 text-pink-400 border border-pink-800' : 'bg-pink-100 text-pink-600'
+                        className={`w-16 h-16 rounded-2xl mx-auto flex items-center justify-center ${isDark
+                            ? 'bg-[#252A27] text-[#9BD4B0] border border-[#343C37]'
+                            : isLightGreen
+                                ? 'bg-[#E6F2EA] text-[#4E966C]'
+                                : 'bg-pink-100 text-pink-600'
                             }`}
                     >
                         <StepIcon className="w-8 h-8" />
@@ -78,13 +93,15 @@ export default function WelcomeTourModal({ isOpen, onClose, isDarkMode }) {
 
                     <h3 className="text-xl font-bold">{stepData.title}</h3>
 
-                    <p className={`text-sm leading-relaxed ${isDarkMode ? 'text-gray-300' : 'text-gray-600'}`}>
+                    <p className={`text-sm leading-relaxed ${isDark ? 'text-[#B8C4BC]' : 'text-gray-600'}`}>
                         {stepData.description}
                     </p>
 
                     <div
-                        className={`p-3 rounded-xl text-xs font-medium border text-left ${isDarkMode
-                                ? 'bg-pink-950/40 border-pink-800/80 text-pink-200'
+                        className={`p-3 rounded-xl text-xs font-medium border text-left ${isDark
+                            ? 'bg-[#252A27] border-[#343C37] text-[#D4E6DA]'
+                            : isLightGreen
+                                ? 'bg-[#F0F7F2] border-[#CBE0D2] text-[#2F6345]'
                                 : 'bg-pink-50 border-pink-200 text-pink-800'
                             }`}
                     >
@@ -97,7 +114,17 @@ export default function WelcomeTourModal({ isOpen, onClose, isDarkMode }) {
                     {TOUR_STEPS.map((_, idx) => (
                         <span
                             key={idx}
-                            className={`h-2 rounded-full transition-all ${idx === currentStep ? 'w-6 bg-pink-600' : isDarkMode ? 'w-2 bg-gray-600' : 'w-2 bg-pink-200'
+                            className={`h-2 rounded-full transition-all ${idx === currentStep
+                                ? isDark
+                                    ? 'w-6 bg-[#9BD4B0]'
+                                    : isLightGreen
+                                        ? 'w-6 bg-[#559E74]'
+                                        : 'w-6 bg-pink-600'
+                                : isDark
+                                    ? 'w-2 bg-[#343C37]'
+                                    : isLightGreen
+                                        ? 'w-2 bg-[#D1E3D7]'
+                                        : 'w-2 bg-pink-200'
                                 }`}
                         />
                     ))}
@@ -109,9 +136,9 @@ export default function WelcomeTourModal({ isOpen, onClose, isDarkMode }) {
                         <button
                             type="button"
                             onClick={() => setCurrentStep(currentStep - 1)}
-                            className={`flex items-center px-4 py-2.5 rounded-xl text-sm font-semibold cursor-pointer transition-colors ${isDarkMode
-                                    ? 'bg-gray-700 text-gray-200 hover:bg-gray-600'
-                                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                            className={`flex items-center px-4 py-2.5 rounded-xl text-sm font-semibold cursor-pointer transition-colors ${isDark
+                                ? 'bg-[#252A27] text-[#D4DDD7] hover:bg-[#2F3632]'
+                                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                                 }`}
                         >
                             <ChevronLeft className="w-4 h-4 mr-1" /> Geri
@@ -130,7 +157,12 @@ export default function WelcomeTourModal({ isOpen, onClose, isDarkMode }) {
                         <button
                             type="button"
                             onClick={() => setCurrentStep(currentStep + 1)}
-                            className="flex items-center px-5 py-2.5 bg-pink-600 hover:bg-pink-700 text-white text-sm font-bold rounded-xl shadow-md shadow-pink-200/50 cursor-pointer transition-colors"
+                            className={`flex items-center px-5 py-2.5 text-sm font-bold rounded-xl shadow-md cursor-pointer transition-colors ${isDark
+                                ? 'bg-[#9BD4B0] hover:bg-[#88C79F] text-[#111914]'
+                                : isLightGreen
+                                    ? 'bg-[#559E74] hover:bg-[#468761] text-white'
+                                    : 'bg-pink-600 hover:bg-pink-700 text-white'
+                                }`}
                         >
                             İleri <ChevronRight className="w-4 h-4 ml-1" />
                         </button>
@@ -138,7 +170,10 @@ export default function WelcomeTourModal({ isOpen, onClose, isDarkMode }) {
                         <button
                             type="button"
                             onClick={handleFinish}
-                            className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold rounded-xl shadow-md cursor-pointer transition-colors"
+                            className={`px-5 py-2.5 text-sm font-bold rounded-xl shadow-md cursor-pointer transition-colors ${isDark
+                                ? 'bg-[#9BD4B0] hover:bg-[#88C79F] text-[#111914]'
+                                : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                                }`}
                         >
                             Anladım, Başlayalım
                         </button>
