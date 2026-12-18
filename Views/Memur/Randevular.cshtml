@@ -1,0 +1,134 @@
+@model List<YurtCamasirhaneAdmin.Models.Randevu>
+@{
+    ViewData["Title"] = "Öğrenci Randevuları";
+    string secilenTarih = ViewBag.SecilenTarih ?? "";
+    string makineTipi = ViewBag.MakineTipi ?? "all";
+    string durumFiltre = ViewBag.DurumFiltre ?? "Tumu";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h3 class="fw-bold mb-0">Öğrenci Randevuları ve Hareket Dökümü</h3>
+        <small class="text-muted">Aktif, tamamlanan ve iptal edilen tüm çamaşır/kurutma randevuları ile işlem zamanları</small>
+    </div>
+    <a asp-action="RandevuExcelIndir"
+       asp-route-tarih="@secilenTarih"
+       asp-route-durumFiltre="@durumFiltre"
+       class="btn btn-success fw-bold">
+        <i class="bi bi-file-earmark-excel"></i> Excel İndir (.xlsx — 3 Sekme)
+    </a>
+</div>
+
+<!-- Filtre Çubuğu -->
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Tarih (Boş bırakılırsa tümü)</label>
+                <input type="date" name="tarih" value="@secilenTarih" class="form-control form-control-sm" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Makine Türü</label>
+                <select name="makineTipi" class="form-select form-select-sm">
+                    <option value="all" selected="@(makineTipi == "all")">Tümü (Çamaşır + Kurutma)</option>
+                    <option value="washing" selected="@(makineTipi == "washing")">Sadece Çamaşır</option>
+                    <option value="drying" selected="@(makineTipi == "drying")">Sadece Kurutma</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label small fw-semibold">Durum</label>
+                <select name="durumFiltre" class="form-select form-select-sm">
+                    <option value="Tumu" selected="@(durumFiltre == "Tumu")">Tümü</option>
+                    <option value="Aktif" selected="@(durumFiltre == "Aktif")">Aktif</option>
+                    <option value="Tamamlandi" selected="@(durumFiltre == "Tamamlandi")">Tamamlandı</option>
+                    <option value="IptalEdildi" selected="@(durumFiltre == "IptalEdildi")">İptal Edildi</option>
+                </select>
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-primary w-100">Filtrele</button>
+                <a asp-action="Randevular" class="btn btn-sm btn-outline-secondary">Temizle</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Randevu Tablosu -->
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Öğrenci Ad Soyad</th>
+                    <th>Makine & Tür</th>
+                    <th>Randevu Tarihi / Seans</th>
+                    <th>Randevu Alma Zamanı</th>
+                                        <th>Durum</th>
+                    <th>Boşaltma / İptal Zamanı</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr>
+                        <td colspan="8" class="text-center text-muted py-4">Seçilen kriterlere uygun randevu bulunamadı.</td>
+                    </tr>
+                }                @if (!Model.Any())
+                {
+                    <tr>
+                        <td colspan="7" class="text-center text-muted py-4">Seçilen kriterlere uygun randevu bulunamadı.</td>
+                    </tr>
+                }
+                @foreach (var r in Model)
+                {
+                    <tr>
+                        <td class="fw-bold text-muted">#@r.Id</td>
+                        <td class="fw-semibold">@r.OgrenciAdSoyad</td>
+                        <td>
+                            <span class="badge @(r.MachineType == "washing" ? "bg-primary" : "bg-info text-dark")">@r.MachineId</span>
+                            <span class="ms-1">@r.MakineTipiMetni</span>
+                        </td>
+                        <td>
+                            <div class="fw-semibold">@r.DateKey (@r.FullDateLabel)</div>
+                            <span class="badge bg-dark">@r.Slot</span>
+                        </td>
+                        <td>@r.OlusturmaZamani.ToString("dd.MM.yyyy HH:mm:ss")</td>
+                        <td>
+                            @if (r.Durum == RandevuDurumu.Aktif)
+                            {
+                                <span class="badge bg-primary">Aktif</span>
+                            }
+                            else if (r.Durum == RandevuDurumu.Tamamlandi)
+                            {
+                                <span class="badge bg-success">Tamamlandı</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-danger">İptal Edildi</span>
+                            }
+                        </td>
+                        <td>
+                            @if (r.BosaltmaZamani.HasValue)
+                            {
+                                <div class="text-success fw-semibold">Boşaltma: @r.BosaltmaZamani.Value.ToString("dd.MM.yyyy HH:mm:ss")</div>
+                            }
+                            else if (r.IptalZamani.HasValue)
+                            {
+                                <div class="text-danger fw-semibold">İptal: @r.IptalZamani.Value.ToString("dd.MM.yyyy HH:mm:ss")</div>
+                            }
+                            else
+                            {
+                                <span class="text-muted">-</span>
+                            }
+                                                        @if (!string.IsNullOrWhiteSpace(r.IslemNotu))
+                            {
+                                <div class="text-muted" style="font-size: 0.75rem;">@r.IslemNotu</div>
+                            }
+                        </td>
+                    </tr>
+
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
