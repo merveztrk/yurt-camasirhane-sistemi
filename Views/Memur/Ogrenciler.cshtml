@@ -1,0 +1,142 @@
+@model List<YurtCamasirhaneAdmin.Models.OgrenciKayit>
+@{
+    ViewData["Title"] = "Öğrenci Kayıt Onayı";
+    string aktifFiltre = ViewBag.AktifFiltre ?? "Tumu";
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+    <h3 class="fw-bold mb-0">Öğrenci Kayıt Onay ve Yetki Listesi</h3>
+    <a asp-action="OgrenciExcelIndir" asp-route-durumFiltre="@aktifFiltre" class="btn btn-success fw-bold">
+        <i class="bi bi-file-earmark-excel"></i> Öğrenci Listesi Excel İndir (.xlsx)
+    </a>
+</div>
+<p class="text-muted small mb-4">KVKK veri minimizasyonu kapsamında yalnızca Ad Soyad ve E-posta bilgisi tutulur. Onaylanan öğrenciler giriş yapabilir; mezun olan veya ilişiği kesilenler tek tıkla pasife alınabilir.</p>
+
+<!-- Durum Sekmeleri ve Arama -->
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div class="btn-group flex-wrap" role="group">
+            <a asp-action="Ogrenciler" asp-route-durumFiltre="Tumu" class="btn @(aktifFiltre == "Tumu" ? "btn-dark" : "btn-outline-dark")">
+                Tümü (@(ViewBag.BekleyenSayisi + ViewBag.OnayliSayisi + ViewBag.ReddedilenSayisi + ViewBag.PasifSayisi))
+            </a>
+            <a asp-action="Ogrenciler" asp-route-durumFiltre="Bekleyen" class="btn @(aktifFiltre == "Bekleyen" ? "btn-warning" : "btn-outline-warning text-dark")">
+                Onay Bekleyen (@ViewBag.BekleyenSayisi)
+            </a>
+            <a asp-action="Ogrenciler" asp-route-durumFiltre="Onaylanan" class="btn @(aktifFiltre == "Onaylanan" ? "btn-success" : "btn-outline-success")">
+                Onaylanan (@ViewBag.OnayliSayisi)
+            </a>
+            <a asp-action="Ogrenciler" asp-route-durumFiltre="Reddedilen" class="btn @(aktifFiltre == "Reddedilen" ? "btn-danger" : "btn-outline-danger")">
+                Reddedilen (@ViewBag.ReddedilenSayisi)
+            </a>
+            <a asp-action="Ogrenciler" asp-route-durumFiltre="Pasif" class="btn @(aktifFiltre == "Pasif" ? "btn-secondary" : "btn-outline-secondary")">
+                Pasif / Mezun (@ViewBag.PasifSayisi)
+            </a>
+        </div>
+
+        <form method="get" class="d-flex gap-2">
+            <input type="hidden" name="durumFiltre" value="@aktifFiltre" />
+            <input type="text" name="arama" value="@ViewBag.Arama" class="form-control" placeholder="Ad Soyad veya E-posta..." />
+            <button type="submit" class="btn btn-primary">Ara</button>
+        </form>
+    </div>
+</div>
+
+<!-- Öğrenci Kontrol Tablosu -->
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Ad Soyad</th>
+                    <th>E-posta</th>
+                    <th>Kayıt Tarihi</th>
+                    <th>Durum</th>
+                    <th class="text-end">Memur İşlemi</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!Model.Any())
+                {
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-4">Bu filtreye uygun öğrenci kaydı bulunamadı.</td>
+                    </tr>
+                }
+                @foreach (var ogr in Model)
+                {
+                    <tr>
+                        <td class="fw-semibold">@ogr.AdSoyad</td>
+                        <td class="text-muted">@ogr.Eposta</td>
+                        <td class="small text-muted">@ogr.KayitTarihi.ToString("dd.MM.yyyy HH:mm")</td>
+                        <td>
+                            @if (ogr.Durum == KayitDurumu.OnayBekliyor)
+                            {
+                                <span class="badge bg-warning text-dark">Onay Bekliyor</span>
+                            }
+                            else if (ogr.Durum == KayitDurumu.Onaylandi)
+                            {
+                                <span class="badge bg-success">Onaylandı</span>
+                            }
+                            else if (ogr.Durum == KayitDurumu.Pasif)
+                            {
+                                <span class="badge bg-secondary">Pasif (Mezun / İlişik Kesik)</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-danger">Reddedildi</span>
+                            }
+                        </td>
+                        <td class="text-end">
+                            @if (ogr.Durum == KayitDurumu.OnayBekliyor)
+                            {
+                                <form asp-action="OgrenciDurum" method="post" class="d-inline" onsubmit="return confirm('@ogr.AdSoyad kaydını ONAYLAMAK istediğinize emin misiniz?');">
+                                    <input type="hidden" name="id" value="@ogr.Id" />
+                                    <input type="hidden" name="durumFiltre" value="@aktifFiltre" />
+                                    <button type="submit" name="durum" value="Onaylandi" class="btn btn-sm btn-success">
+                                        <i class="bi bi-check-lg"></i> Onayla
+                                    </button>
+                                </form>
+                                <form asp-action="OgrenciDurum" method="post" class="d-inline" onsubmit="return confirm('@ogr.AdSoyad kaydını REDDETMEK istediğinize emin misiniz?');">
+                                    <input type="hidden" name="id" value="@ogr.Id" />
+                                    <input type="hidden" name="durumFiltre" value="@aktifFiltre" />
+                                    <button type="submit" name="durum" value="Reddedildi" class="btn btn-sm btn-danger">
+                                        <i class="bi bi-x-lg"></i> Reddet
+                                    </button>
+                                </form>
+                            }
+                            else if (ogr.Durum == KayitDurumu.Onaylandi)
+                            {
+                                <form asp-action="OgrenciDurum" method="post" class="d-inline" onsubmit="return confirm('@ogr.AdSoyad isimli öğrenciyi Pasif (Mezun / İlişiği Kesildi) durumuna almak istediğinize emin misiniz?');">
+                                    <input type="hidden" name="id" value="@ogr.Id" />
+                                    <input type="hidden" name="durumFiltre" value="@aktifFiltre" />
+                                    <button type="submit" name="durum" value="Pasif" class="btn btn-sm btn-outline-secondary">
+                                        <i class="bi bi-person-slash"></i> Pasife Al (Mezun)
+                                    </button>
+                                </form>
+                            }
+                            else if (ogr.Durum == KayitDurumu.Pasif)
+                            {
+                                <form asp-action="OgrenciDurum" method="post" class="d-inline" onsubmit="return confirm('@ogr.AdSoyad hesabını tekrar onaylı (aktif) duruma almak istiyor musunuz?');">
+                                    <input type="hidden" name="id" value="@ogr.Id" />
+                                    <input type="hidden" name="durumFiltre" value="@aktifFiltre" />
+                                    <button type="submit" name="durum" value="Onaylandi" class="btn btn-sm btn-outline-success">
+                                        Tekrar Aktif Et
+                                    </button>
+                                </form>
+                            }
+                            else
+                            {
+                                <form asp-action="OgrenciDurum" method="post" class="d-inline">
+                                    <input type="hidden" name="id" value="@ogr.Id" />
+                                    <input type="hidden" name="durumFiltre" value="@aktifFiltre" />
+                                    <button type="submit" name="durum" value="OnayBekliyor" class="btn btn-sm btn-outline-secondary">
+                                        Kararı Geri Al
+                                    </button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>

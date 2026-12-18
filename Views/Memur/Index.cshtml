@@ -1,0 +1,139 @@
+@{
+    ViewData["Title"] = "Özet Panel";
+    var ayarlar = ViewBag.Ayarlar as YurtCamasirhaneAdmin.Models.YurtGenelAyarlar;
+    bool acilKapali = ayarlar != null && ayarlar.AcilDurumKapaliMi;
+}
+
+<h3 class="mb-4 fw-bold text-dark">Çamaşırhane Yönetim Özeti</h3>
+
+@if (acilKapali)
+{
+    <div class="alert alert-danger fw-bold shadow-sm">
+        <i class="bi bi-lock-fill"></i> Çamaşırhane şu an KAPALIDIR. Neden: @ayarlar?.AcilDurumAciklamasi
+    </div>
+}
+
+@if ((int)(ViewBag.AcikArizaSayisi ?? 0) > 0)
+{
+    <div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap gap-2 shadow-sm">
+        <div>
+            <i class="bi bi-bell-fill"></i>
+            <strong>Yeni Öğrenci Arıza Bildirimi:</strong> İncelenmeyi bekleyen <strong>@ViewBag.AcikArizaSayisi</strong> adet bildirim var. Kontrol edip gerekirse makineyi bakıma alabilirsiniz.
+        </div>
+        <a asp-action="Arizalar" class="btn btn-sm btn-dark fw-semibold">Bildirimleri İncele</a>
+    </div>
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm bg-white h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Aktif Çamaşır Makinesi</h6>
+                <h2 class="fw-bold @(acilKapali ? "text-danger" : "text-primary")">@ViewBag.AktifCamasir / 14</h2>
+                @if (acilKapali)
+                {
+                    <small class="text-danger fw-bold">Acil Durum Nedeniyle Kapalı</small>
+                }
+                else
+                {
+                    <small class="text-danger fw-semibold">Bakımda: @ViewBag.BakimdaCamasir</small>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm bg-white h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Aktif Kurutma Makinesi</h6>
+                <h2 class="fw-bold @(acilKapali ? "text-danger" : "text-info")">@ViewBag.AktifKurutma / 10</h2>
+                @if (acilKapali)
+                {
+                    <small class="text-danger fw-bold">Acil Durum Nedeniyle Kapalı</small>
+                }
+                else
+                {
+                    <small class="text-muted">Bakımda: @ViewBag.BakimdaKurutma</small>
+                }
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm bg-white h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Onay Bekleyen Öğrenci</h6>
+                <h2 class="fw-bold text-warning">@ViewBag.OnayBekleyenSayisi</h2>
+                <small class="text-success fw-semibold">Onaylı: @ViewBag.ToplamOnayliOgrenci · Pasif: @ViewBag.PasifOgrenciSayisi</small>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm bg-white h-100">
+            <div class="card-body">
+                <h6 class="text-muted">Bugünkü Randevular</h6>
+                <h2 class="fw-bold text-success">@ViewBag.BugunRandevuSayisi</h2>
+                <small class="text-danger fw-semibold">Öğrenci Arıza Bildirimi: @ViewBag.AcikArizaSayisi</small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-lg-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-danger text-white fw-bold">
+                <i class="bi bi-exclamation-triangle"></i> Çamaşırhane Acil Durum Kapatma Yetkisi
+            </div>
+            <div class="card-body">
+                <p class="small text-muted">Su/elektrik kesintisi veya genel bakım durumunda tüm makineleri öğrenci randevularına kapatabilirsiniz.</p>
+                <form asp-action="AcilDurumDegistir" method="post">
+                    @if (acilKapali)
+                    {
+                        <div class="alert alert-light border mb-3">
+                            <strong>Aktif Kapanma Nedeni:</strong> @ayarlar?.AcilDurumAciklamasi
+                        </div>
+                        <input type="hidden" name="kapaliMi" value="false" />
+                        <button type="submit" class="btn btn-success fw-bold px-4" onclick="return confirm('Acil durum modunu kaldırıp çamaşırhaneyi tekrar açmak istediğinize emin misiniz?');">
+                            Acil Durumu Kaldır ve Sistemi Aç
+                        </button>
+                    }
+                    else
+                    {
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Kapanma Nedeni Seçin (Öğrenci ekranında görünür)</label>
+                            <select name="hazirNeden" id="hazirNedenSelect" class="form-select" onchange="toggleOzelNeden()">
+                                <option value="Su kesintisi nedeniyle çamaşırhane geçici olarak kapalıdır.">Su Kesintisi</option>
+                                <option value="Elektrik kesintisi nedeniyle çamaşırhane geçici olarak kapalıdır.">Elektrik Kesintisi</option>
+                                <option value="Genel temizlik ve dezenfeksiyon çalışması nedeniyle kapalıdır.">Genel Temizlik ve Dezenfeksiyon</option>
+                                <option value="Teknik arıza ve genel bakım çalışması nedeniyle kapalıdır.">Teknik Arıza / Genel Bakım</option>
+                                <option value="Diger">Diğer (Özel açıklama yaz)</option>
+                            </select>
+                        </div>
+                        <div class="mb-3 d-none" id="ozelAciklamaDiv">
+                            <label class="form-label fw-semibold">Özel Kapanma Açıklaması</label>
+                            <input type="text" name="ozelAciklama" id="ozelAciklamaInput" class="form-control" minlength="5" placeholder="En az 5 karakterlik anlamlı bir açıklama yazın..." />
+                        </div>
+                        <input type="hidden" name="kapaliMi" value="true" />
+                        <button type="submit" class="btn btn-danger fw-bold px-4" onclick="return confirm('Çamaşırhaneyi kapatmak istediğinize emin misiniz?');">
+                            Çamaşırhaneyi Acil Durum Moduna Al (Kapat)
+                        </button>
+                    }
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function toggleOzelNeden() {
+        var secim = document.getElementById("hazirNedenSelect").value;
+        var div = document.getElementById("ozelAciklamaDiv");
+        var input = document.getElementById("ozelAciklamaInput");
+        if (secim === "Diger") {
+            div.classList.remove("d-none");
+            input.required = true;
+        } else {
+            div.classList.add("d-none");
+            input.required = false;
+        }
+    }
+</script>
