@@ -17,7 +17,7 @@
 }
 else
 {
-    <p class="text-muted small mb-4"><strong>Arızalı</strong> veya <strong>Bakımda</strong> olarak işaretlenen makineler öğrenci randevu ekranından otomatik gizlenir ve randevu alınamaz.</p>
+    <p class="text-muted small mb-4"><strong>Bakımda / Arızalı</strong> olarak işaretlenen makineler öğrenci randevu ekranında bakımda görünür ve randevu alınamaz.</p>
 }
 
 <!-- BÖLÜM 1: ÇAMAŞIR MAKİNELERİ -->
@@ -27,14 +27,17 @@ else
 <div class="row g-3 mb-5">
     @foreach (var m in camasirMakineleri)
     {
-        var kartRenk = acilKapali ? "border-danger bg-light" : (m.Durum == MakineDurumu.Aktif ? "border-success" : (m.Durum == MakineDurumu.Arizali ? "border-danger" : "border-warning"));
+        var kartRenk = acilKapali
+            ? "border-danger bg-light"
+            : (m.Durum == MakineDurumu.Bos ? "border-success" : (m.Durum == MakineDurumu.Dolu ? "border-primary" : "border-warning"));
         <div class="col-md-4 col-lg-3">
             <div class="card shadow-sm h-100 border-2 @kartRenk">
                 <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h5 class="fw-bold mb-0">@m.MakineKodu</h5>
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <h5 class="fw-bold mb-0">@m.Id</h5>
                         <span class="badge bg-primary">Çamaşır</span>
                     </div>
+                    <div class="text-muted small mb-2">@m.Ad</div>
 
                     @if (acilKapali)
                     {
@@ -42,17 +45,16 @@ else
                     }
                     else if (!string.IsNullOrEmpty(m.ArizaNotu))
                     {
-                        <div class="alert alert-danger py-1 px-2 small mb-2">@m.ArizaNotu</div>
+                        <div class="alert alert-warning py-1 px-2 small mb-2">@m.ArizaNotu</div>
                     }
 
                     <form asp-action="MakineDurum" method="post">
                         <input type="hidden" name="id" value="@m.Id" />
                         <select name="durum" class="form-select form-select-sm mb-2">
-                            <option value="Aktif" selected="@(m.Durum == MakineDurumu.Aktif)">Aktif (Kullanıma Açık)</option>
-                            <option value="Arizali" selected="@(m.Durum == MakineDurumu.Arizali)">Arızalı (Kapalı)</option>
+                            <option value="Bos" selected="@(m.Durum != MakineDurumu.Bakimda)">Aktif (Kullanıma Açık)</option>
                             <option value="Bakimda" selected="@(m.Durum == MakineDurumu.Bakimda)">Bakımda (Kapalı)</option>
                         </select>
-                        <input type="text" name="arizaNotu" value="@m.ArizaNotu" class="form-control form-control-sm mb-2" placeholder="Not (isteğe bağlı)" />
+                        <input type="text" name="arizaNotu" value="@m.ArizaNotu" class="form-control form-control-sm mb-2" placeholder="Bakım/Arıza notu" />
                         <button type="submit" class="btn btn-sm btn-dark w-100">Güncelle</button>
                     </form>
                 </div>
@@ -68,14 +70,17 @@ else
 <div class="row g-3">
     @foreach (var m in kurutmaMakineleri)
     {
-        var kartRenk = acilKapali ? "border-danger bg-light" : (m.Durum == MakineDurumu.Aktif ? "border-success" : (m.Durum == MakineDurumu.Arizali ? "border-danger" : "border-warning"));
+        var kartRenk = acilKapali
+            ? "border-danger bg-light"
+            : (m.Durum == MakineDurumu.Bos ? "border-success" : (m.Durum == MakineDurumu.Dolu ? "border-info" : "border-warning"));
         <div class="col-md-4 col-lg-3">
             <div class="card shadow-sm h-100 border-2 @kartRenk">
                 <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h5 class="fw-bold mb-0">@m.MakineKodu</h5>
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <h5 class="fw-bold mb-0">@m.Id</h5>
                         <span class="badge bg-info text-dark">Kurutma</span>
                     </div>
+                    <div class="text-muted small mb-2">@m.Ad</div>
 
                     @if (acilKapali)
                     {
@@ -83,17 +88,16 @@ else
                     }
                     else if (!string.IsNullOrEmpty(m.ArizaNotu))
                     {
-                        <div class="alert alert-danger py-1 px-2 small mb-2">@m.ArizaNotu</div>
+                        <div class="alert alert-warning py-1 px-2 small mb-2">@m.ArizaNotu</div>
                     }
 
                     <form asp-action="MakineDurum" method="post">
                         <input type="hidden" name="id" value="@m.Id" />
-                        <select name="durum" class="form-select form-select-sm mb-2">
-                            <option value="Aktif" selected="@(m.Durum == MakineDurumu.Aktif)">Aktif (Kullanıma Açık)</option>
-                            <option value="Arizali" selected="@(m.Durum == MakineDurumu.Arizali)">Arızalı (Kapalı)</option>
+                                                <select name="durum" class="form-select form-select-sm mb-2">
+                            <option value="Bos" selected="@(m.Durum != MakineDurumu.Bakimda)">Aktif (Kullanıma Açık)</option>
                             <option value="Bakimda" selected="@(m.Durum == MakineDurumu.Bakimda)">Bakımda (Kapalı)</option>
                         </select>
-                        <input type="text" name="arizaNotu" value="@m.ArizaNotu" class="form-control form-control-sm mb-2" placeholder="Not (isteğe bağlı)" />
+                        <input type="text" name="arizaNotu" value="@m.ArizaNotu" class="form-control form-control-sm mb-2" placeholder="Bakım/Arıza notu" />
                         <button type="submit" class="btn btn-sm btn-dark w-100">Güncelle</button>
                     </form>
                 </div>
