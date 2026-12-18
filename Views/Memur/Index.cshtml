@@ -13,6 +13,17 @@
     </div>
 }
 
+@if ((int)(ViewBag.AcikArizaSayisi ?? 0) > 0)
+{
+    <div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap gap-2 shadow-sm">
+        <div>
+            <i class="bi bi-bell-fill"></i>
+            <strong>Yeni Öğrenci Arıza Bildirimi:</strong> İncelenmeyi bekleyen <strong>@ViewBag.AcikArizaSayisi</strong> adet bildirim var. Kontrol edip gerekirse makineyi bakıma alabilirsiniz.
+        </div>
+        <a asp-action="Arizalar" class="btn btn-sm btn-dark fw-semibold">Bildirimleri İncele</a>
+    </div>
+}
+
 <div class="row g-3 mb-4">
     <div class="col-md-3">
         <div class="card border-0 shadow-sm bg-white h-100">
@@ -25,7 +36,7 @@
                 }
                 else
                 {
-                    <small class="text-danger fw-semibold">Arızalı/Bakımda: @ViewBag.ArizaliCamasir</small>
+                    <small class="text-danger fw-semibold">Bakımda: @ViewBag.BakimdaCamasir</small>
                 }
             </div>
         </div>
@@ -41,7 +52,7 @@
                 }
                 else
                 {
-                    <small class="text-muted">Arızalı/Bakımda: @ViewBag.ArizaliKurutma</small>
+                    <small class="text-muted">Bakımda: @ViewBag.BakimdaKurutma</small>
                 }
             </div>
         </div>
@@ -51,23 +62,23 @@
             <div class="card-body">
                 <h6 class="text-muted">Onay Bekleyen Öğrenci</h6>
                 <h2 class="fw-bold text-warning">@ViewBag.OnayBekleyenSayisi</h2>
-                <small class="text-success fw-semibold">Onaylı Öğrenci: @ViewBag.ToplamOnayliOgrenci</small>
+                <small class="text-success fw-semibold">Onaylı: @ViewBag.ToplamOnayliOgrenci · Pasif: @ViewBag.PasifOgrenciSayisi</small>
             </div>
         </div>
     </div>
     <div class="col-md-3">
         <div class="card border-0 shadow-sm bg-white h-100">
             <div class="card-body">
-                <h6 class="text-muted">Bugünkü Yurt-Time Nöbeti</h6>
-                <h2 class="fw-bold text-success">@ViewBag.BugunNobetSayisi</h2>
-                <small class="text-muted">Görevli Öğrenci Seansı</small>
+                <h6 class="text-muted">Bugünkü Randevular</h6>
+                <h2 class="fw-bold text-success">@ViewBag.BugunRandevuSayisi</h2>
+                <small class="text-danger fw-semibold">Öğrenci Arıza Bildirimi: @ViewBag.AcikArizaSayisi</small>
             </div>
         </div>
     </div>
 </div>
 
 <div class="row">
-    <div class="col-lg-8">
+    <div class="col-lg-12">
         <div class="card border-0 shadow-sm">
             <div class="card-header bg-danger text-white fw-bold">
                 <i class="bi bi-exclamation-triangle"></i> Çamaşırhane Acil Durum Kapatma Yetkisi

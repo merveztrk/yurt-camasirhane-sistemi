@@ -1,17 +1,21 @@
 namespace YurtCamasirhaneAdmin.Models
 {
-    public enum KayitDurumu { OnayBekliyor, Onaylandi, Reddedildi }
+    public enum KayitDurumu
+    {
+        OnayBekliyor,
+        Onaylandi,
+        Reddedildi,
+        Pasif // Mezun olan veya yurtla ilişiği kesilen öğrenciler
+    }
 
     public class OgrenciKayit
     {
         public string Id { get; set; } = Guid.NewGuid().ToString();
-        public string Ad { get; set; } = string.Empty;
-        public string Soyad { get; set; } = string.Empty;
-        public string OdaNo { get; set; } = string.Empty;
-        public string? Blok { get; set; }
-        public string? Eposta { get; set; }
-        public string? Telefon { get; set; }
+        public string AdSoyad { get; set; } = string.Empty;
+        public string Eposta { get; set; } = string.Empty;
+        public string SifreHash { get; set; } = string.Empty;
         public KayitDurumu Durum { get; set; } = KayitDurumu.OnayBekliyor;
-        public int HaftalikKalanHak { get; set; } = 2;
+        public DateTime KayitTarihi { get; set; } = DateTime.Now;
+        public DateTime? DurumGuncellemeTarihi { get; set; }
     }
 }

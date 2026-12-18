@@ -1,0 +1,37 @@
+@{
+    ViewData["Title"] = "Memur Girişi";
+}
+
+<div class="row justify-content-center mt-5">
+    <div class="col-md-5 col-lg-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-primary text-white text-center py-3">
+                <h5 class="mb-0 fw-bold"><i class="bi bi-shield-lock"></i> Beyhekim KYK — Memur Girişi</h5>
+            </div>
+            <div class="card-body p-4">
+                @if (ViewBag.Hata != null)
+                {
+                    <div class="alert alert-danger py-2 small">@ViewBag.Hata</div>
+                }
+
+                <form asp-action="Giris" method="post">
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Kullanıcı Adı</label>
+                        <input type="text" name="kullaniciAdi" class="form-control" placeholder="memur" required autofocus />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Şifre</label>
+                        <input type="password" name="sifre" class="form-control" required />
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100 fw-bold">
+                        Memur Paneline Giriş Yap
+                    </button>
+                </form>
+
+                <div class="text-center mt-3">
+                    <a href="/" class="small text-muted text-decoration-none">← Öğrenci Arayüzüne Dön</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
