@@ -20,8 +20,12 @@ const validateEmail = (email) => {
         return { valid: false, message: 'Lütfen geçerli bir e-posta adresi giriniz (Örn: ad.soyad@gmail.com).' };
     }
 
-    const typoDomains = ['gmail.co', 'hotmail.co', 'outlook.co', 'yahoo.co', 'icloud.co', 'edu.t'];
     const domainPart = trimmed.split('@')[1];
+    if (domainPart !== 'gmail.com') {
+        return { valid: false, message: 'Geçerli bir Gmail adresi giriniz (adresiniz @gmail.com ile bitmelidir).' };
+    }
+
+    const typoDomains = ['gmail.co', 'hotmail.co', 'outlook.co', 'yahoo.co', 'icloud.co', 'edu.t'];
     if (typoDomains.includes(domainPart)) {
         return { valid: false, message: `E-posta uzantısı hatalı görünüyor ("${domainPart}"). Lütfen ".com" veya ".tr" olarak düzeltiniz.` };
     }
@@ -114,8 +118,21 @@ export default function StudentAuth({ onLoginSuccess }) {
                     setErrorMessage(res.message || 'Giriş bilgileri doğrulanamadı.');
                 }
             }
-        } catch {
-            setErrorMessage('Sunucu bağlantısı sırasında bir sorun oluştu. Lütfen tekrar deneyiniz.');
+        } catch (error) {
+            const code = error?.code || '';
+            const firebaseMessages = {
+                'auth/invalid-credential': 'E-posta veya şifre hatalı.',
+                'auth/user-not-found': 'Bu e-posta adresine kayıtlı kullanıcı bulunamadı.',
+                'auth/wrong-password': 'E-posta veya şifre hatalı.',
+                'auth/invalid-email': 'Geçerli bir e-posta adresi giriniz.',
+                'auth/email-already-in-use': 'Bu e-posta adresi zaten kayıtlı.',
+                'auth/weak-password': 'Şifre en az 6 karakter olmalıdır.',
+                'auth/operation-not-allowed': 'Firebase Console üzerinde E-posta/Şifre giriş sağlayıcısı etkin değil.',
+                'auth/unauthorized-domain': 'Bu adres Firebase Authentication için yetkilendirilmemiş.',
+                'auth/network-request-failed': 'Firebase ağına bağlanılamadı. İnternet bağlantınızı kontrol edin.',
+                'permission-denied': 'Firestore erişim izni reddedildi.'
+            };
+            setErrorMessage(firebaseMessages[code] || error?.message || 'Sunucu bağlantısı sırasında bir sorun oluştu.');
         } finally {
             setIsLoading(false);
         }
@@ -160,7 +177,7 @@ export default function StudentAuth({ onLoginSuccess }) {
                         <div className="flex items-start">
                             <AlertCircle className="text-amber-600 w-5 h-5 mr-3 mt-0.5 flex-shrink-0" />
                             <p className="text-sm text-amber-800 font-medium">
-                                Hesabınız idari onay aşamasındadır, yurdunuzdaki yetkili personelle görüşmeniz gerekebilir.
+                                Hesabınız idari onay aşamasındadır. Yurdunuzdaki yetkili personel tarafından onaylandıktan sonra sisteme giriş yapabilirsiniz. Gecikme durumunda yurt idaresi ile iletişime geçiniz.
                             </p>
                         </div>
                     </div>

@@ -11,8 +11,8 @@ const ISSUE_CATEGORIES = [
     'Diğer Teknik Sorun'
 ];
 
-export default function IssueReportModal({ isOpen, onClose, onSubmitReport, theme = 'pink' }) {
-    const [selectedMachineId, setSelectedMachineId] = useState(machinesData[0]?.id || 'CM-1');
+export default function IssueReportModal({ isOpen, onClose, onSubmitReport, theme = 'pink', machines = machinesData }) {
+    const [selectedMachineId, setSelectedMachineId] = useState(machines[0]?.id || 'CM-1');
     const [issueType, setIssueType] = useState(ISSUE_CATEGORIES[0]);
     const [description, setDescription] = useState('');
 
@@ -22,7 +22,7 @@ export default function IssueReportModal({ isOpen, onClose, onSubmitReport, them
 
     const handleSubmit = (e) => {
         e.preventDefault();
-        const machineObj = machinesData.find((m) => m.id === selectedMachineId);
+        const machineObj = machines.find((m) => m.id === selectedMachineId);
 
         onSubmitReport({
             id: Date.now(),
@@ -75,7 +75,7 @@ export default function IssueReportModal({ isOpen, onClose, onSubmitReport, them
                                 }`}
                         >
                             <optgroup label="Çamaşır Makineleri (14 Adet)">
-                                {machinesData
+                                {machines
                                     .filter((m) => m.type === 'washing')
                                     .map((m) => (
                                         <option key={m.id} value={m.id}>
@@ -84,7 +84,7 @@ export default function IssueReportModal({ isOpen, onClose, onSubmitReport, them
                                     ))}
                             </optgroup>
                             <optgroup label="Kurutma Makineleri (10 Adet)">
-                                {machinesData
+                                {machines
                                     .filter((m) => m.type === 'drying')
                                     .map((m) => (
                                         <option key={m.id} value={m.id}>

@@ -6,7 +6,9 @@ import {
     createAppointment,
     cancelAppointment,
     emptyMachine,
-    reportIssue
+    reportIssue,
+    getAppointments,
+    getIssues
 } from '../../services/studentApi';
 import WelcomeTourModal from '../../components/student/WelcomeTourModal';
 import IssueReportModal from '../../components/student/IssueReportModal';
@@ -127,6 +129,7 @@ export default function StudentDashboard({ user, onLogout, theme = 'pink', onThe
     const [selectedSlot, setSelectedSlot] = useState(null);
 
     const [appointments, setAppointments] = useState([]);
+    const [issues, setIssues] = useState([]);
     const [notificationBanner, setNotificationBanner] = useState(null);
 
     // İlk Kullanım Rehberi ve Arıza Bildirimi Pencere (Modal) Durumları
@@ -134,8 +137,13 @@ export default function StudentDashboard({ user, onLogout, theme = 'pink', onThe
     const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);
 
     useEffect(() => {
-        getMachines().then((data) => setMachines(data));
+        getMachines().then((data) => setMachines(data)).catch(() => setMachines([]));
+        getAppointments().then((data) => setAppointments(data)).catch(() => setAppointments([]));
+        getIssues().then((data) => setIssues(data)).catch(() => setIssues([]));
     }, []);
+
+    const activeAppointments = appointments.filter((app) => app.status === 'Aktif');
+    const pastAppointments = appointments.filter((app) => app.status !== 'Aktif');
 
     const washingMachines = machines.filter((m) => m.type === 'washing');
     const dryingMachines = machines.filter((m) => m.type === 'drying');
@@ -238,7 +246,7 @@ export default function StudentDashboard({ user, onLogout, theme = 'pink', onThe
             const res = await createAppointment(payload);
 
             if (res.success) {
-                setAppointments((prev) => [...prev, res.appointment]);
+                setAppointments(await getAppointments());
 
                 setWeeklyQuotas((prev) => {
                     const existing = prev[selectedDayObj.weekId] || {
@@ -261,6 +269,8 @@ export default function StudentDashboard({ user, onLogout, theme = 'pink', onThe
             } else {
                 setNotificationBanner(res.message || 'Bu saat dilimi az önce doldu, lütfen başka bir saat seçiniz.');
             }
+        } catch (error) {
+            setNotificationBanner(error?.message || 'Randevu oluşturulurken bir sorun oluştu. Lütfen tekrar deneyin.');
         } finally {
             setIsSubmitting(false);
         }
@@ -274,7 +284,7 @@ export default function StudentDashboard({ user, onLogout, theme = 'pink', onThe
         try {
             const res = await cancelAppointment(appointmentId);
             if (res.success) {
-                setAppointments((prev) => prev.filter((a) => a.id !== appointmentId));
+                setAppointments(await getAppointments());
 
                 const quotaKey = target.machineType === 'washing' ? 'washing' : 'drying';
                 setWeeklyQuotas((prev) => {
@@ -308,7 +318,7 @@ export default function StudentDashboard({ user, onLogout, theme = 'pink', onThe
         try {
             const res = await emptyMachine(appointmentId);
             if (res.success) {
-                setAppointments((prev) => prev.filter((a) => a.id !== appointmentId));
+                setAppointments(await getAppointments());
 
                 setNotificationBanner(
                     `${target.machineName} (${target.fullDateLabel} - ${target.slot}) boşaltıldı. Sıradaki öğrenciye "Makineniz boşaldı" tarayıcı bildirimi iletildi.`
@@ -322,6 +332,7 @@ export default function StudentDashboard({ user, onLogout, theme = 'pink', onThe
     const handleIssueReportSubmit = async (report) => {
         const res = await reportIssue(report);
         if (res.success) {
+            setIssues(await getIssues());
             setNotificationBanner(
                 `Arıza bildirimi alındı (${report.createdAt}): ${report.machineName} için "${report.issueType}" kaydı yurt yönetimine iletildi.`
             );
@@ -540,7 +551,7 @@ export default function StudentDashboard({ user, onLogout, theme = 'pink', onThe
                 <div className="lg:col-span-1 space-y-6">
 
                     {/* AKTİF RANDEVULARIM KARTI */}
-                    {appointments.length > 0 && (
+                    {activeAppointments.length > 0 && (
                         <div className={`${activeTheme.cardBg} p-6 rounded-2xl transition-colors duration-300`}>
                             <div className="flex justify-between items-center mb-4">
                                 <h2 className={`text-lg font-bold ${activeTheme.brandText}`}>Aktif Randevularım</h2>
@@ -548,7 +559,7 @@ export default function StudentDashboard({ user, onLogout, theme = 'pink', onThe
                             </div>
 
                             <div className="space-y-3">
-                                {appointments.map((app) => (
+                                {activeAppointments.map((app) => (
                                     <div
                                         key={app.id}
                                         className={`p-4 rounded-xl border ${activeTheme.activeAppCard}`}
@@ -594,6 +605,41 @@ export default function StudentDashboard({ user, onLogout, theme = 'pink', onThe
                                                 <XCircle className="w-3.5 h-3.5 mr-1" /> Randevuyu İptal Et (Hak İade)
                                             </button>
                                         </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {pastAppointments.length > 0 && (
+                        <div className={`${activeTheme.cardBg} p-6 rounded-2xl transition-colors duration-300`}>
+                            <h2 className={`text-lg font-bold mb-4 ${activeTheme.brandText}`}>Geçmiş Randevularım</h2>
+                            <div className="space-y-3">
+                                {pastAppointments.map((app) => (
+                                    <div key={app.id} className={`p-4 rounded-xl border ${activeTheme.activeAppCard}`}>
+                                        <p className="font-bold text-sm">{app.machineName}</p>
+                                        <p className="text-xs opacity-75">{app.fullDateLabel} • Saat {app.slot}</p>
+                                        <p className="text-xs font-semibold mt-2">
+                                            {app.status === 'IptalEdildi' ? 'İptal edildi' : 'Tamamlandı'}
+                                        </p>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {issues.length > 0 && (
+                        <div className={`${activeTheme.cardBg} p-6 rounded-2xl transition-colors duration-300`}>
+                            <h2 className={`text-lg font-bold mb-4 ${activeTheme.brandText}`}>Bildirilen Arızalarım</h2>
+                            <div className="space-y-3">
+                                {issues.map((issue) => (
+                                    <div key={issue.id} className={`p-4 rounded-xl border ${activeTheme.activeAppCard}`}>
+                                        <p className="font-bold text-sm">{issue.MachineName || issue.machineName}</p>
+                                        <p className="text-xs opacity-75">{issue.IssueType || issue.issueType}</p>
+                                        {(issue.Description || issue.description) && (
+                                            <p className="text-xs mt-2 opacity-80">{issue.Description || issue.description}</p>
+                                        )}
+                                        <p className="text-xs font-semibold mt-2">{issue.Durum || 'Acik'}</p>
                                     </div>
                                 ))}
                             </div>
@@ -692,6 +738,7 @@ export default function StudentDashboard({ user, onLogout, theme = 'pink', onThe
                 onClose={() => setIsIssueModalOpen(false)}
                 onSubmitReport={handleIssueReportSubmit}
                 theme={theme}
+                machines={machines}
             />
         </div>
     );
