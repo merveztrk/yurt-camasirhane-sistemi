@@ -310,7 +310,7 @@ namespace YurtCamasirhaneAdmin.Services
                 };
 
                 _ogrenciler.Add(yeni);
-                return (true, "Hesabınız idari onay aşamasındadır, yurdunuzdaki yetkili personelle görüşmeniz gerekebilir.", yeni);
+                return (true, "Hesabınız idari onay aşamasındadır. Yurdunuzdaki yetkili personel tarafından onaylandıktan sonra sisteme giriş yapabilirsiniz. Gecikme durumunda yurt idaresi ile iletişime geçiniz.", yeni);
             }
         }
 

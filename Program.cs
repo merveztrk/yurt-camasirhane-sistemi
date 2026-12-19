@@ -4,7 +4,17 @@ using YurtCamasirhaneAdmin.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
-builder.Services.AddSingleton<IMemurService, MockMemurService>();
+var useFirebase = builder.Configuration.GetValue<bool>("UseFirebase");
+builder.Services.AddSingleton<IMemurService>(sp =>
+{
+    var logger = sp.GetRequiredService<ILoggerFactory>().CreateLogger("VeriKaynagi");
+    if (!useFirebase)
+    {
+        logger.LogWarning("[VERI KAYNAGI] UseFirebase=false -> MockMemurService kullaniliyor. Firebase kayitlari GORUNMEZ. appsettings.json icinde UseFirebase:true yapip uygulamayi yeniden baslatin.");
+        return new MockMemurService();
+    }
+    return new FirebaseMemurService(builder.Configuration, logger);
+});
 
 // Memur Paneli Cookie Oturumu
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -28,6 +38,10 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
+
+// Veri kaynagi (Firebase/Mock) uygulama acilirken hazirlansin ki
+// baglanti/kimlik hatalari ilk istekte degil, terminalde hemen gorunsun.
+app.Services.GetRequiredService<IMemurService>();
 
 if (!app.Environment.IsDevelopment())
 {
