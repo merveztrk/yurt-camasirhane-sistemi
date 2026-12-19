@@ -1,8 +1,19 @@
 // src/services/studentApi.js
 import { machinesData } from './mockData';
+import {
+    registerStudentFirebase,
+    loginStudentFirebase,
+    getMachinesFirebase,
+    createAppointmentFirebase,
+    cancelAppointmentFirebase,
+    getAppointmentsFirebase,
+    emptyMachineFirebase,
+    reportIssueFirebase,
+    getIssuesFirebase
+} from './firebaseService';
 
-// Merve C# API'yi yayına aldığında burayı false yapıp BASE_URL'i güncelleyeceğiz
-const USE_MOCK = true;
+const USE_FIREBASE = true;
+const USE_MOCK = false;
 const API_BASE_URL = 'http://localhost:5000/api';
 
 // Gerçek sunucu gecikmesini simüle eden yardımcı fonksiyon
@@ -11,6 +22,7 @@ const simulateNetworkDelay = (ms = 250) =>
 
 // 1. Öğrenci Giriş Servisi
 export const loginStudent = async ({ email, password }) => {
+    if (USE_FIREBASE) return loginStudentFirebase({ email, password });
     if (USE_MOCK) {
         await simulateNetworkDelay();
         const cleanEmail = email.trim().toLowerCase();
@@ -34,12 +46,13 @@ export const loginStudent = async ({ email, password }) => {
 
 // 2. Öğrenci Yeni Kayıt Talebi Servisi (KVKK Veri Minimizasyonu Uyumlu)
 export const registerStudent = async ({ fullName, email, password }) => {
+    if (USE_FIREBASE) return registerStudentFirebase({ fullName, email, password });
     if (USE_MOCK) {
         await simulateNetworkDelay();
         return {
             success: true,
             message:
-                'Hesabınız idari onay aşamasındadır, yurdunuzdaki yetkili personelle görüşmeniz gerekebilir.'
+                'Hesabınız idari onay aşamasındadır. Yurdunuzdaki yetkili personel tarafından onaylandıktan sonra sisteme giriş yapabilirsiniz. Gecikme durumunda yurt idaresi ile iletişime geçiniz.'
         };
     }
 
@@ -53,6 +66,7 @@ export const registerStudent = async ({ fullName, email, password }) => {
 
 // 3. Makineleri Listeleme Servisi (14 Çamaşır + 10 Kurutma)
 export const getMachines = async () => {
+    if (USE_FIREBASE) return getMachinesFirebase();
     if (USE_MOCK) {
         await simulateNetworkDelay(150);
         return machinesData;
@@ -64,6 +78,7 @@ export const getMachines = async () => {
 
 // 4. Randevu Oluşturma Servisi
 export const createAppointment = async (appointmentPayload) => {
+    if (USE_FIREBASE) return createAppointmentFirebase(appointmentPayload);
     if (USE_MOCK) {
         await simulateNetworkDelay();
         return {
@@ -86,6 +101,7 @@ export const createAppointment = async (appointmentPayload) => {
 
 // 5. Randevu İptali ve Kota İadesi Servisi
 export const cancelAppointment = async (appointmentId) => {
+    if (USE_FIREBASE) return cancelAppointmentFirebase(appointmentId);
     if (USE_MOCK) {
         await simulateNetworkDelay();
         return { success: true, appointmentId };
@@ -97,8 +113,19 @@ export const cancelAppointment = async (appointmentId) => {
     return response.json();
 };
 
+export const getAppointments = async () => {
+    if (USE_FIREBASE) return getAppointmentsFirebase();
+    return [];
+};
+
+export const getIssues = async () => {
+    if (USE_FIREBASE) return getIssuesFirebase();
+    return [];
+};
+
 // 6. "Makineyi Boşalttım" ve Tarayıcı Bildirimi Tetikleme Servisi
 export const emptyMachine = async (appointmentId) => {
+    if (USE_FIREBASE) return emptyMachineFirebase(appointmentId);
     if (USE_MOCK) {
         await simulateNetworkDelay();
         return { success: true, appointmentId };
@@ -112,6 +139,7 @@ export const emptyMachine = async (appointmentId) => {
 
 // 7. Makine Arıza Bildirimi Servisi
 export const reportIssue = async (reportPayload) => {
+    if (USE_FIREBASE) return reportIssueFirebase(reportPayload);
     if (USE_MOCK) {
         await simulateNetworkDelay();
         return {
