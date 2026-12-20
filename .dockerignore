@@ -1,0 +1,21 @@
+# Derleme ciktilari
+bin/
+obj/
+.vs/
+
+# React tarafi (Vercel'de yayinlaniyor, imaja girmesine gerek yok)
+frontend/node_modules/
+frontend/dist/
+node_modules/
+
+# Git ve gelistirme dosyalari
+.git/
+.gitignore
+*.user
+*.suo
+*.log
+
+# Gizli anahtar: Render'a Secret File olarak yuklenir, imaja gomulmez
+firebase-admin-key.json
+.env
+.env.local
