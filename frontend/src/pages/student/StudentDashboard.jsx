@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { LogOut, CheckCircle, Clock, Calendar, Bell, Lock, XCircle, HelpCircle, Wrench } from 'lucide-react';
+import { LogOut, CheckCircle, Clock, Calendar, Bell, Lock, XCircle, HelpCircle, Wrench, AlertTriangle } from 'lucide-react';
 import { dormRules, generateUpcomingDays } from '../../services/mockData';
 import {
     getMachines,
@@ -8,6 +8,11 @@ import {
     emptyMachine,
     reportIssue,
     getAppointments,
+    getOccupiedSlots,
+    getQuota,
+    getEmergencyStatus,
+    getNotifications,
+    markNotificationRead,
     getIssues
 } from '../../services/studentApi';
 import WelcomeTourModal from '../../components/student/WelcomeTourModal';
@@ -129,21 +134,53 @@ export default function StudentDashboard({ user, onLogout, theme = 'pink', onThe
     const [selectedSlot, setSelectedSlot] = useState(null);
 
     const [appointments, setAppointments] = useState([]);
+    const [occupiedSlots, setOccupiedSlots] = useState([]);
     const [issues, setIssues] = useState([]);
+    const [notifications, setNotifications] = useState([]);
+    const [emergencyStatus, setEmergencyStatus] = useState({ isEmergency: false, reason: '' });
     const [notificationBanner, setNotificationBanner] = useState(null);
 
     // İlk Kullanım Rehberi ve Arıza Bildirimi Pencere (Modal) Durumları
     const [isTourOpen, setIsTourOpen] = useState(() => !localStorage.getItem('beyhekim_kyk_tour_seen'));
     const [isIssueModalOpen, setIsIssueModalOpen] = useState(false);
 
+    const refreshData = async (weekId = selectedDayObj.weekId) => {
+        try {
+            const [mData, aData, oData, iData, eData, nData, qData] = await Promise.all([
+                getMachines(),
+                getAppointments(),
+                getOccupiedSlots(),
+                getIssues(),
+                getEmergencyStatus(),
+                getNotifications(),
+                getQuota(weekId)
+            ]);
+            setMachines(Array.isArray(mData) ? mData : []);
+            setAppointments(Array.isArray(aData) ? aData : []);
+            setOccupiedSlots(Array.isArray(oData) ? oData : []);
+            setIssues(Array.isArray(iData) ? iData : []);
+            if (eData && typeof eData.isEmergency === 'boolean') {
+                setEmergencyStatus({ isEmergency: eData.isEmergency, reason: eData.reason || '' });
+            }
+            setNotifications(Array.isArray(nData) ? nData : []);
+            if (qData && typeof qData.washing === 'number') {
+                setWeeklyQuotas((prev) => ({
+                    ...prev,
+                    [weekId]: { washing: qData.washing, drying: qData.drying }
+                }));
+            }
+        } catch {
+            // Ağ hatasında mevcut ekranı koru
+        }
+    };
+
     useEffect(() => {
-        getMachines().then((data) => setMachines(data)).catch(() => setMachines([]));
-        getAppointments().then((data) => setAppointments(data)).catch(() => setAppointments([]));
-        getIssues().then((data) => setIssues(data)).catch(() => setIssues([]));
-    }, []);
+        refreshData(selectedDayObj.weekId);
+    }, [selectedDayObj.weekId]);
 
     const activeAppointments = appointments.filter((app) => app.status === 'Aktif');
     const pastAppointments = appointments.filter((app) => app.status !== 'Aktif');
+    const unreadNotifications = notifications.filter((n) => !n.isRead);
 
     const washingMachines = machines.filter((m) => m.type === 'washing');
     const dryingMachines = machines.filter((m) => m.type === 'drying');
@@ -154,22 +191,16 @@ export default function StudentDashboard({ user, onLogout, theme = 'pink', onThe
     };
 
     const isSlotBooked = (dateKey, machineId, slot) => {
-        return appointments.some(
-            (app) =>
-                app.dateKey === dateKey &&
-                app.machineId === machineId &&
-                app.slot === slot &&
-                app.status === 'Aktif'
+        return occupiedSlots.some(
+            (s) => s.dateKey === dateKey && s.machineId === machineId && s.slot === slot
         );
     };
 
     const getMachineDynamicStatus = (machine) => {
+        if (emergencyStatus.isEmergency) return 'bakimda';
         if (machine.status === 'bakimda') return 'bakimda';
-        const bookedCount = appointments.filter(
-            (app) =>
-                app.dateKey === selectedDayObj.dateKey &&
-                app.machineId === machine.id &&
-                app.status === 'Aktif'
+        const bookedCount = occupiedSlots.filter(
+            (s) => s.dateKey === selectedDayObj.dateKey && s.machineId === machine.id
         ).length;
         if (bookedCount >= dormRules.workingSlots.length || machine.status === 'dolu') {
             return 'dolu';
@@ -246,22 +277,7 @@ export default function StudentDashboard({ user, onLogout, theme = 'pink', onThe
             const res = await createAppointment(payload);
 
             if (res.success) {
-                setAppointments(await getAppointments());
-
-                setWeeklyQuotas((prev) => {
-                    const existing = prev[selectedDayObj.weekId] || {
-                        washing: dormRules.weeklyQuota,
-                        drying: dormRules.weeklyQuota
-                    };
-                    return {
-                        ...prev,
-                        [selectedDayObj.weekId]: {
-                            ...existing,
-                            [quotaKey]: existing[quotaKey] - 1
-                        }
-                    };
-                });
-
+                await refreshData(selectedDayObj.weekId);
                 setNotificationBanner(
                     `Randevu onaylandı: ${selectedDayObj.fullLabel} saat ${selectedSlot} için ${selectedMachine.name} kilitlendi.`
                 );
@@ -284,26 +300,12 @@ export default function StudentDashboard({ user, onLogout, theme = 'pink', onThe
         try {
             const res = await cancelAppointment(appointmentId);
             if (res.success) {
-                setAppointments(await getAppointments());
-
-                const quotaKey = target.machineType === 'washing' ? 'washing' : 'drying';
-                setWeeklyQuotas((prev) => {
-                    const existing = prev[target.weekId] || {
-                        washing: dormRules.weeklyQuota,
-                        drying: dormRules.weeklyQuota
-                    };
-                    return {
-                        ...prev,
-                        [target.weekId]: {
-                            ...existing,
-                            [quotaKey]: Math.min(dormRules.weeklyQuota, existing[quotaKey] + 1)
-                        }
-                    };
-                });
-
+                await refreshData(selectedDayObj.weekId);
                 setNotificationBanner(
-                    `${target.machineName} (${target.fullDateLabel} - ${target.slot}) randevunuz iptal edildi (En az ${dormRules.minCancelHours} saat kala kuralı) ve hakkınız iade edildi.`
+                    `${target.machineName} (${target.fullDateLabel} - ${target.slot}) randevunuz iptal edildi ve hakkınız iade edildi.`
                 );
+            } else {
+                setNotificationBanner(res.message || 'Randevu iptal edilemedi.');
             }
         } finally {
             setIsSubmitting(false);
@@ -318,11 +320,12 @@ export default function StudentDashboard({ user, onLogout, theme = 'pink', onThe
         try {
             const res = await emptyMachine(appointmentId);
             if (res.success) {
-                setAppointments(await getAppointments());
-
+                await refreshData(selectedDayObj.weekId);
                 setNotificationBanner(
                     `${target.machineName} (${target.fullDateLabel} - ${target.slot}) boşaltıldı. Sıradaki öğrenciye "Makineniz boşaldı" tarayıcı bildirimi iletildi.`
                 );
+            } else {
+                setNotificationBanner(res.message || 'İşlem tamamlanamadı.');
             }
         } finally {
             setIsSubmitting(false);
@@ -332,11 +335,18 @@ export default function StudentDashboard({ user, onLogout, theme = 'pink', onThe
     const handleIssueReportSubmit = async (report) => {
         const res = await reportIssue(report);
         if (res.success) {
-            setIssues(await getIssues());
+            await refreshData(selectedDayObj.weekId);
             setNotificationBanner(
                 `Arıza bildirimi alındı (${report.createdAt}): ${report.machineName} için "${report.issueType}" kaydı yurt yönetimine iletildi.`
             );
+        } else {
+            setNotificationBanner(res.message || 'Arıza bildirimi gönderilemedi.');
         }
+    };
+
+    const handleDismissNotification = async (id) => {
+        await markNotificationRead(id);
+        setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
     };
 
     return (
@@ -416,6 +426,43 @@ export default function StudentDashboard({ user, onLogout, theme = 'pink', onThe
                     </button>
                 </div>
             </div>
+
+            {/* ACİL DURUM KAPANIŞ BANDI (Memur panelinden aktif edildiğinde) */}
+            {emergencyStatus.isEmergency && (
+                <div className="max-w-7xl mx-auto px-6 pt-6">
+                    <div className="flex items-start space-x-3 p-4 rounded-xl border-2 border-red-500 bg-red-50 text-red-800 shadow-xs">
+                        <AlertTriangle className="w-5 h-5 text-red-600 flex-shrink-0 mt-0.5" />
+                        <div>
+                            <p className="font-bold text-sm">Çamaşırhane Acil Durum Nedeniyle Geçici Olarak Kapalıdır</p>
+                            <p className="text-xs mt-0.5">{emergencyStatus.reason || 'Yurt idaresi tarafından randevu alımı durdurulmuştur.'}</p>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* SUNUCUDAN GELEN OKUNMAMIŞ BİLDİRİMLER ("Makineniz boşaldı", acil iptal vb.) */}
+            {unreadNotifications.length > 0 && (
+                <div className="max-w-7xl mx-auto px-6 pt-4 space-y-2">
+                    {unreadNotifications.map((n) => (
+                        <div key={n.id} className={`flex items-center justify-between p-3.5 rounded-xl border ${activeTheme.bannerBox}`}>
+                            <div className="flex items-center space-x-3">
+                                <Bell className={`w-4 h-4 flex-shrink-0 ${activeTheme.iconAccent}`} />
+                                <div>
+                                    <p className="text-sm font-medium">{n.message}</p>
+                                    <p className="text-[11px] opacity-60">{n.createdAt}</p>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => handleDismissNotification(n.id)}
+                                className={`text-xs font-bold hover:underline ml-4 cursor-pointer ${activeTheme.iconAccent}`}
+                            >
+                                Okundu
+                            </button>
+                        </div>
+                    ))}
+                </div>
+            )}
 
             {/* SİSTEM İÇİ TARAYICI BİLDİRİM BANDI */}
             {notificationBanner && (
@@ -639,7 +686,7 @@ export default function StudentDashboard({ user, onLogout, theme = 'pink', onThe
                                         {(issue.Description || issue.description) && (
                                             <p className="text-xs mt-2 opacity-80">{issue.Description || issue.description}</p>
                                         )}
-                                        <p className="text-xs font-semibold mt-2">{issue.Durum || 'Acik'}</p>
+                                        <p className="text-xs font-semibold mt-2">{issue.statusLabel || issue.status || issue.Durum || 'Açık'}</p>
                                     </div>
                                 ))}
                             </div>
@@ -667,7 +714,9 @@ export default function StudentDashboard({ user, onLogout, theme = 'pink', onThe
                                 </div>
 
                                 <div>
-                                    <p className="text-sm font-semibold mb-3 opacity-80">Saat Seçin (40 Dk. Yıkama)</p>
+                                    <p className="text-sm font-semibold mb-3 opacity-80">
+                                        Saat Seçin ({selectedMachine.type === 'washing' ? '60 Dk. Yıkama' : '40 Dk. Kurutma'})
+                                    </p>
                                     <div className="grid grid-cols-2 gap-3">
                                         {dormRules.workingSlots.map((slot) => {
                                             const booked = isSlotBooked(selectedDayObj.dateKey, selectedMachine.id, slot);
@@ -706,17 +755,19 @@ export default function StudentDashboard({ user, onLogout, theme = 'pink', onThe
                                 <button
                                     type="button"
                                     onClick={handleBooking}
-                                    disabled={!selectedSlot || isQuotaEmpty || isSubmitting}
-                                    className={`w-full py-3 rounded-xl font-bold transition-all ${!selectedSlot || isQuotaEmpty || isSubmitting
+                                    disabled={!selectedSlot || isQuotaEmpty || isSubmitting || emergencyStatus.isEmergency}
+                                    className={`w-full py-3 rounded-xl font-bold transition-all ${!selectedSlot || isQuotaEmpty || isSubmitting || emergencyStatus.isEmergency
                                         ? `${activeTheme.disabledBtn} cursor-not-allowed`
                                         : `${activeTheme.primaryBtn} cursor-pointer`
                                         }`}
                                 >
-                                    {isSubmitting
-                                        ? 'Onaylanıyor...'
-                                        : isQuotaEmpty
-                                            ? `${selectedDayObj.weekBadge} Kotanız Doldu`
-                                            : 'Randevuyu Onayla'}
+                                    {emergencyStatus.isEmergency
+                                        ? 'Acil Durum Nedeniyle Kapalı'
+                                        : isSubmitting
+                                            ? 'Onaylanıyor...'
+                                            : isQuotaEmpty
+                                                ? `${selectedDayObj.weekBadge} Kotanız Doldu`
+                                                : 'Randevuyu Onayla'}
                                 </button>
                             </div>
                         )}

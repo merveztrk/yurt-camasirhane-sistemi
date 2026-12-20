@@ -29,6 +29,7 @@ namespace YurtCamasirhaneAdmin.Controllers
                 token = sonuc.Token,
                 user = new
                 {
+                    id = sonuc.Ogrenci.Id,
                     name = sonuc.Ogrenci.AdSoyad,
                     email = sonuc.Ogrenci.Eposta
                 }
@@ -53,29 +54,66 @@ namespace YurtCamasirhaneAdmin.Controllers
                     id = m.Id,
                     name = m.Ad,
                     type = m.ApiTip,      // washing | drying
-                    status = m.ApiDurum   // bos | dolu | bakimda
+                    status = m.ApiDurum,  // bos | dolu | bakimda
+                    durationMinutes = m.VarsayilanSureDakika,
+                    issueNote = m.ArizaNotu ?? ""
                 });
 
             return Ok(makineler);
         }
 
-        // Ek: GET /api/appointments (Dolu slotlar ve öğrencinin mevcut randevularını senkronize etmek için)
+        // Ek (KVKK uyumlu): Öğrencinin kendi randevuları
         [HttpGet("appointments")]
         public IActionResult GetAppointments([FromQuery] string? dateKey)
         {
-            var liste = _memurService.TumRandevulariGetir(dateKey: dateKey)
+            var ogrenci = IstektenOgrenciBul();
+            if (ogrenci == null)
+                return Unauthorized(new { success = false, message = "Oturum doğrulanamadı." });
+
+            var liste = _memurService.TumRandevulariGetir(dateKey: dateKey, ogrenciId: ogrenci.Id)
                 .Select(RandevuDtoOlustur);
 
             return Ok(liste);
+        }
+
+        // Ek (KVKK uyumlu): Dolu saat dilimleri (öğrenci isimleri gizli)
+        [HttpGet("appointments/occupied")]
+        public IActionResult GetOccupiedSlots([FromQuery] string? dateKey)
+        {
+            var ogrenci = IstektenOgrenciBul();
+            if (ogrenci == null)
+                return Unauthorized(new { success = false, message = "Oturum doğrulanamadı." });
+
+            var doluSlotlar = _memurService.TumRandevulariGetir(dateKey: dateKey, durum: RandevuDurumu.Aktif)
+                .Select(r => new
+                {
+                    dateKey = r.DateKey,
+                    machineId = r.MachineId,
+                    slot = r.Slot
+                });
+
+            return Ok(doluSlotlar);
+        }
+
+        // Ek: Seçili haftanın kalan kotası
+        [HttpGet("quota")]
+        public IActionResult GetQuota([FromQuery] string weekId)
+        {
+            var ogrenci = IstektenOgrenciBul();
+            if (ogrenci == null)
+                return Unauthorized(new { success = false, message = "Oturum doğrulanamadı." });
+
+            var (washing, drying) = _memurService.HaftalikKotaGetir(ogrenci.Id, weekId);
+            return Ok(new { weekId, washing, drying });
         }
 
         // 4. POST /api/appointments
         [HttpPost("appointments")]
         public IActionResult CreateAppointment([FromBody] AppointmentRequest req)
         {
-            var ogrenci = IstektenOgrenciBul(req.StudentEmail);
+            var ogrenci = IstektenOgrenciBul();
             if (ogrenci == null)
-                return Ok(new { success = false, message = "Oturum doğrulanamadı. Lütfen tekrar giriş yapınız." });
+                return Unauthorized(new { success = false, message = "Oturum doğrulanamadı. Lütfen tekrar giriş yapınız." });
 
             var sonuc = _memurService.RandevuOlustur(
                 ogrenci.Id,
@@ -97,10 +135,14 @@ namespace YurtCamasirhaneAdmin.Controllers
         }
 
         // 5. PUT /api/appointments/{id}/cancel
-        [HttpPut("appointments/{id:int}/cancel")]
-        public IActionResult CancelAppointment(int id)
+        [HttpPut("appointments/{id}/cancel")]
+        public IActionResult CancelAppointment(string id)
         {
-            var sonuc = _memurService.RandevuIptalEt(id, memurYetkisi: false);
+            var ogrenci = IstektenOgrenciBul();
+            if (ogrenci == null)
+                return Unauthorized(new { success = false, message = "Oturum doğrulanamadı." });
+
+            var sonuc = _memurService.RandevuIptalEt(id, memurYetkisi: false, ogrenciId: ogrenci.Id);
             if (!sonuc.Basarili)
                 return Ok(new { success = false, message = sonuc.Mesaj });
 
@@ -108,10 +150,14 @@ namespace YurtCamasirhaneAdmin.Controllers
         }
 
         // 6. PUT /api/appointments/{id}/complete ("Makineyi Boşalttım")
-        [HttpPut("appointments/{id:int}/complete")]
-        public IActionResult CompleteAppointment(int id)
+        [HttpPut("appointments/{id}/complete")]
+        public IActionResult CompleteAppointment(string id)
         {
-            var sonuc = _memurService.MakineBosalt(id, memurYetkisi: false);
+            var ogrenci = IstektenOgrenciBul();
+            if (ogrenci == null)
+                return Unauthorized(new { success = false, message = "Oturum doğrulanamadı." });
+
+            var sonuc = _memurService.MakineBosalt(id, memurYetkisi: false, ogrenciId: ogrenci.Id);
             if (!sonuc.Basarili)
                 return Ok(new { success = false, message = sonuc.Mesaj });
 
@@ -127,14 +173,18 @@ namespace YurtCamasirhaneAdmin.Controllers
         [HttpPost("issues")]
         public IActionResult ReportIssue([FromBody] IssueRequest req)
         {
-            var ogrenci = IstektenOgrenciBul(req.StudentEmail);
+            var ogrenci = IstektenOgrenciBul();
+            if (ogrenci == null)
+                return Unauthorized(new { success = false, message = "Oturum doğrulanamadı." });
+
             var rapor = _memurService.ArizaBildir(
                 req.MachineId,
                 req.MachineName,
                 req.IssueType,
                 req.Description,
                 req.CreatedAt,
-                ogrenci?.AdSoyad);
+                ogrenci.AdSoyad,
+                ogrenci.Id);
 
             return Ok(new
             {
@@ -146,9 +196,68 @@ namespace YurtCamasirhaneAdmin.Controllers
                     machineName = rapor.MachineName,
                     issueType = rapor.IssueType,
                     description = rapor.Description,
-                    createdAt = rapor.CreatedAt
+                    createdAt = rapor.CreatedAt,
+                    status = rapor.Durum.ToString(),
+                    statusLabel = rapor.DurumMetni
                 }
             });
+        }
+
+        // Ek: Öğrencinin kendi arıza bildirimleri (memurun durum güncellemesi görünür)
+        [HttpGet("issues")]
+        public IActionResult GetMyIssues()
+        {
+            var ogrenci = IstektenOgrenciBul();
+            if (ogrenci == null)
+                return Unauthorized(new { success = false, message = "Oturum doğrulanamadı." });
+
+            var liste = _memurService.TumArizalariGetir(ogrenciId: ogrenci.Id)
+                .Select(a => new
+                {
+                    id = a.Id,
+                    machineId = a.MachineId,
+                    machineName = a.MachineName,
+                    issueType = a.IssueType,
+                    description = a.Description,
+                    createdAt = a.CreatedAt,
+                    reportedAt = a.BildirimZamani.ToString("dd.MM.yyyy HH:mm"),
+                    status = a.Durum.ToString(),
+                    statusLabel = a.DurumMetni,
+                    resolvedAt = a.CozumZamani?.ToString("dd.MM.yyyy HH:mm")
+                });
+
+            return Ok(liste);
+        }
+
+        // Ek: Öğrencinin bildirimleri ("Makineniz boşaldı", acil kapanış, bakım iptali)
+        [HttpGet("notifications")]
+        public IActionResult GetMyNotifications()
+        {
+            var ogrenci = IstektenOgrenciBul();
+            if (ogrenci == null)
+                return Unauthorized(new { success = false, message = "Oturum doğrulanamadı." });
+
+            var liste = _memurService.TumBildirimleriGetir(ogrenciId: ogrenci.Id)
+                .Select(b => new
+                {
+                    id = b.Id,
+                    message = b.Mesaj,
+                    createdAt = b.OlusturmaZamani.ToString("dd.MM.yyyy HH:mm"),
+                    isRead = b.OkunduMu
+                });
+
+            return Ok(liste);
+        }
+
+        [HttpPut("notifications/{id}/read")]
+        public IActionResult MarkNotificationRead(string id)
+        {
+            var ogrenci = IstektenOgrenciBul();
+            if (ogrenci == null)
+                return Unauthorized(new { success = false, message = "Oturum doğrulanamadı." });
+
+            var ok = _memurService.BildirimOkunduIsaretle(id, ogrenci.Id);
+            return Ok(new { success = ok });
         }
 
         // 8. GET /api/system/emergency-status
@@ -165,22 +274,10 @@ namespace YurtCamasirhaneAdmin.Controllers
 
         // --- Yardımcılar ---
 
-        private OgrenciKayit? IstektenOgrenciBul(string? fallbackEmail)
+        private OgrenciKayit? IstektenOgrenciBul()
         {
             var authHeader = Request.Headers.Authorization.FirstOrDefault();
-            var ogr = _memurService.TokenIleOgrenciBul(authHeader);
-            if (ogr != null) return ogr;
-
-            if (!string.IsNullOrWhiteSpace(fallbackEmail))
-            {
-                ogr = _memurService.TumOgrencileriGetir()
-                    .FirstOrDefault(o => o.Eposta.Equals(fallbackEmail.Trim(), StringComparison.OrdinalIgnoreCase)
-                                      && o.Durum == KayitDurumu.Onaylandi);
-                if (ogr != null) return ogr;
-            }
-
-            // Frontend Authorization header'ı henüz bağlamadıysa test sırasında ilk onaylı öğrenciyle devam et
-            return _memurService.TumOgrencileriGetir().FirstOrDefault(o => o.Durum == KayitDurumu.Onaylandi);
+            return _memurService.TokenIleOgrenciBul(authHeader);
         }
 
         private static object RandevuDtoOlustur(Randevu r) => new
@@ -194,9 +291,12 @@ namespace YurtCamasirhaneAdmin.Controllers
             machineName = r.MachineName,
             machineType = r.MachineType,
             slot = r.Slot,
-            status = r.DurumMetni,
-            studentName = r.OgrenciAdSoyad,
-            createdAt = r.OlusturmaZamani.ToString("dd.MM.yyyy HH:mm")
+            status = r.Durum.ToString(),      // Aktif | Tamamlandi | IptalEdildi
+            statusLabel = r.DurumMetni,        // Aktif | Tamamlandı | İptal Edildi
+            createdAt = r.OlusturmaZamani.ToString("dd.MM.yyyy HH:mm"),
+            completedAt = r.BosaltmaZamani?.ToString("dd.MM.yyyy HH:mm"),
+            cancelledAt = r.IptalZamani?.ToString("dd.MM.yyyy HH:mm"),
+            note = r.IslemNotu ?? ""
         };
 
         // --- Request DTO Modelleri ---

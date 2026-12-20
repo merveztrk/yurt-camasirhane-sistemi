@@ -9,7 +9,7 @@ namespace YurtCamasirhaneAdmin.Models
 
     public class Randevu
     {
-        public int Id { get; set; }
+        public string Id { get; set; } = string.Empty;
         public string OgrenciId { get; set; } = string.Empty;
         public string OgrenciAdSoyad { get; set; } = string.Empty;
 

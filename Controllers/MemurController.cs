@@ -357,7 +357,7 @@ namespace YurtCamasirhaneAdmin.Controllers
         }
 
         [HttpPost]
-        public IActionResult ArizaIslem(int id, ArizaDurumu durum, bool makineyiBakimaAl = false, bool makineyiAc = false, string? durumFiltre = null)
+        public IActionResult ArizaIslem(string id, ArizaDurumu durum, bool makineyiBakimaAl = false, bool makineyiAc = false, string? durumFiltre = null)
         {
             _memurService.ArizaDurumGuncelle(id, durum, makineyiBakimaAl, makineyiAc);
             TempData["Mesaj"] = makineyiBakimaAl

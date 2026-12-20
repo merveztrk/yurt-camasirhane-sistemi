@@ -20,10 +20,33 @@ builder.Services.AddSingleton<IMemurService>(sp =>
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
     {
-        options.LoginPath = "/Memur/Giris";
-        options.LogoutPath = "/Memur/Cikis";
-        options.AccessDeniedPath = "/Memur/Giris";
+        options.Cookie.Name = "BeyhekimMemurAuth";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
         options.ExpireTimeSpan = TimeSpan.FromHours(8);
+        options.Events = new CookieAuthenticationEvents
+        {
+            OnRedirectToLogin = ctx =>
+            {
+                if (ctx.Request.Path.StartsWithSegments("/api"))
+                {
+                    ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    return Task.CompletedTask;
+                }
+                ctx.Response.Redirect("/Memur/Giris");
+                return Task.CompletedTask;
+            },
+            OnRedirectToAccessDenied = ctx =>
+            {
+                if (ctx.Request.Path.StartsWithSegments("/api"))
+                {
+                    ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    return Task.CompletedTask;
+                }
+                ctx.Response.Redirect("/Memur/Giris");
+                return Task.CompletedTask;
+            }
+        };
     });
 
 // Geliştirme aşamasında React (http://localhost:5173) için CORS izni
@@ -31,9 +54,10 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("ReactDevCors", policy =>
     {
-        policy.WithOrigins("http://localhost:5173", "https://localhost:5173")
+                policy.WithOrigins("http://localhost:5173", "https://localhost:5173")
               .AllowAnyHeader()
-              .AllowAnyMethod();
+              .AllowAnyMethod()
+              .AllowCredentials();
     });
 });
 
@@ -62,8 +86,6 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
-app.MapControllerRoute(
-    name: "default",
-    pattern: "{controller=Memur}/{action=Index}/{id?}");
+app.MapFallbackToFile("index.html");
 
 app.Run();

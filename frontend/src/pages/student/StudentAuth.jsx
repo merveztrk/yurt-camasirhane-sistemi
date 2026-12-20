@@ -21,10 +21,6 @@ const validateEmail = (email) => {
     }
 
     const domainPart = trimmed.split('@')[1];
-    if (domainPart !== 'gmail.com') {
-        return { valid: false, message: 'Geçerli bir Gmail adresi giriniz (adresiniz @gmail.com ile bitmelidir).' };
-    }
-
     const typoDomains = ['gmail.co', 'hotmail.co', 'outlook.co', 'yahoo.co', 'icloud.co', 'edu.t'];
     if (typoDomains.includes(domainPart)) {
         return { valid: false, message: `E-posta uzantısı hatalı görünüyor ("${domainPart}"). Lütfen ".com" veya ".tr" olarak düzeltiniz.` };
@@ -33,7 +29,7 @@ const validateEmail = (email) => {
     return { valid: true, message: '' };
 };
 
-export default function StudentAuth({ onLoginSuccess }) {
+export default function StudentAuth({ onLoginSuccess, onOpenAdmin }) {
     const [isLogin, setIsLogin] = useState(true);
     const [showWarning, setShowWarning] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
@@ -74,11 +70,15 @@ export default function StudentAuth({ onLoginSuccess }) {
             return;
         }
 
-        // 3. KVKK Güçlü Parola Kontrolü
-        if (!isPasswordStrong) {
+        // 3. KVKK Güçlü Parola Kontrolü (Kayıt ekranında zorunlu, girişte boş bırakılamaz)
+        if (!isLogin && !isPasswordStrong) {
             setErrorMessage(
                 'KVKK güvenlik politikası gereği şifreniz en az 8 karakter olmalı; büyük harf, küçük harf, rakam ve özel karakter içermelidir.'
             );
+            return;
+        }
+        if (isLogin && !password.trim()) {
+            setErrorMessage('Lütfen şifrenizi giriniz.');
             return;
         }
 
@@ -334,8 +334,24 @@ export default function StudentAuth({ onLoginSuccess }) {
                     </button>
                 </div>
 
+                {/* Memur Paneli Geçiş Bağlantısı */}
+                <div className="mt-4 text-center">
+                    <a
+                        href="/Memur"
+                        onClick={(e) => {
+                            if (onOpenAdmin) {
+                                e.preventDefault();
+                                onOpenAdmin();
+                            }
+                        }}
+                        className="text-xs text-gray-500 hover:text-pink-600 underline font-medium transition-colors"
+                    >
+                        Yetkili Personel / Memur Paneli Girişi →
+                    </a>
+                </div>
+
                 {/* Alt KVKK Güvenlik Rozeti */}
-                <div className="mt-6 pt-4 border-t border-gray-100 flex items-center justify-center text-xs text-gray-400">
+                <div className="mt-5 pt-4 border-t border-gray-100 flex items-center justify-center text-xs text-gray-400">
                     <ShieldCheck className="w-4 h-4 text-pink-500 mr-1.5" />
                     <span>6698 Sayılı KVKK Veri Minimizasyonu Uyumlu</span>
                 </div>

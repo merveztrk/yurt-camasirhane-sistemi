@@ -73,7 +73,7 @@ namespace YurtCamasirhaneAdmin.Services
             {
                 new Randevu
                 {
-                    Id = ++_sonRandevuId,
+                    Id = (++_sonRandevuId).ToString(),
                     OgrenciId = ogr3.Id,
                     OgrenciAdSoyad = ogr3.AdSoyad,
                     DateKey = dateKey,
@@ -91,7 +91,7 @@ namespace YurtCamasirhaneAdmin.Services
                 },
                 new Randevu
                 {
-                    Id = ++_sonRandevuId,
+                    Id = (++_sonRandevuId).ToString(),
                     OgrenciId = ogr4.Id,
                     OgrenciAdSoyad = ogr4.AdSoyad,
                     DateKey = dateKey,
@@ -107,7 +107,7 @@ namespace YurtCamasirhaneAdmin.Services
                 },
                 new Randevu
                 {
-                    Id = ++_sonRandevuId,
+                    Id = (++_sonRandevuId).ToString(),
                     OgrenciId = ogr3.Id,
                     OgrenciAdSoyad = ogr3.AdSoyad,
                     DateKey = dateKey,
@@ -128,7 +128,8 @@ namespace YurtCamasirhaneAdmin.Services
             // Örnek Arıza Bildirimi
             _arizalar.Add(new ArizaBildirimi
             {
-                Id = ++_sonArizaId,
+                Id = (++_sonArizaId).ToString(),
+                OgrenciId = ogr3.Id,
                 MachineId = "CM-4",
                 MachineName = "4. Çamaşır Makinesi",
                 BildirenOgrenci = ogr3.AdSoyad,
@@ -175,7 +176,7 @@ namespace YurtCamasirhaneAdmin.Services
 
                         _bildirimler.Add(new BildirimKaydi
                         {
-                            Id = _sonBildirimId++,
+                            Id = (_sonBildirimId++).ToString(),
                             AliciOgrenciId = r.OgrenciId,
                             AliciAdSoyad = r.OgrenciAdSoyad,
                             Mesaj = $"Acil Durum Kapanışı: {r.MachineName} ({r.FullDateLabel} {r.Slot}) randevunuz iptal edildi ve kotanız iade edildi. Neden: {_ayarlar.AcilDurumAciklamasi}",
@@ -357,12 +358,15 @@ namespace YurtCamasirhaneAdmin.Services
         }
 
         // --- Randevular ve Kota Motoru ---
-        public List<Randevu> TumRandevulariGetir(string? dateKey = null, string? machineType = null, RandevuDurumu? durum = null)
+                public List<Randevu> TumRandevulariGetir(string? dateKey = null, string? machineType = null, RandevuDurumu? durum = null, string? ogrenciId = null)
         {
             lock (_lock)
             {
                 SuresiGecenRandevulariKapat();
                 var sorgu = _randevular.AsEnumerable();
+
+                if (!string.IsNullOrWhiteSpace(ogrenciId))
+                    sorgu = sorgu.Where(r => r.OgrenciId == ogrenciId);
 
                 if (!string.IsNullOrWhiteSpace(dateKey))
                     sorgu = sorgu.Where(r => r.DateKey == dateKey);
@@ -376,7 +380,7 @@ namespace YurtCamasirhaneAdmin.Services
                 return sorgu
                     .OrderByDescending(r => r.DateKey)
                     .ThenBy(r => r.Slot)
-                    .ThenByDescending(r => r.Id)
+                    .ThenByDescending(r => r.OlusturmaZamani)
                     .ToList();
             }
         }
@@ -486,7 +490,7 @@ namespace YurtCamasirhaneAdmin.Services
 
                 var yeniRandevu = new Randevu
                 {
-                    Id = ++_sonRandevuId,
+                    Id = (++_sonRandevuId).ToString(),
                     OgrenciId = ogrenci.Id,
                     OgrenciAdSoyad = ogrenci.AdSoyad,
                     DateKey = dateKey,
@@ -506,13 +510,16 @@ namespace YurtCamasirhaneAdmin.Services
             }
         }
 
-        public (bool Basarili, string Mesaj, Randevu? Randevu) RandevuIptalEt(int randevuId, bool memurYetkisi = false)
+        public (bool Basarili, string Mesaj, Randevu? Randevu) RandevuIptalEt(string randevuId, bool memurYetkisi = false, string? ogrenciId = null)
         {
             lock (_lock)
             {
                 var randevu = _randevular.FirstOrDefault(r => r.Id == randevuId);
                 if (randevu == null)
                     return (false, "Randevu bulunamadı.", null);
+
+                if (!memurYetkisi && !string.IsNullOrWhiteSpace(ogrenciId) && randevu.OgrenciId != ogrenciId)
+                    return (false, "Yalnızca kendi randevunuzu iptal edebilirsiniz.", null);
 
                 if (randevu.Durum != RandevuDurumu.Aktif)
                     return (false, "Yalnızca aktif randevular iptal edilebilir.", null);
@@ -534,13 +541,16 @@ namespace YurtCamasirhaneAdmin.Services
             }
         }
 
-        public (bool Basarili, string Mesaj, Randevu? Randevu, BildirimKaydi? TetiklenenBildirim) MakineBosalt(int randevuId, bool memurYetkisi = false)
+        public (bool Basarili, string Mesaj, Randevu? Randevu, BildirimKaydi? TetiklenenBildirim) MakineBosalt(string randevuId, bool memurYetkisi = false, string? ogrenciId = null)
         {
             lock (_lock)
             {
                 var randevu = _randevular.FirstOrDefault(r => r.Id == randevuId);
                 if (randevu == null)
                     return (false, "Randevu bulunamadı.", null, null);
+
+                if (!memurYetkisi && !string.IsNullOrWhiteSpace(ogrenciId) && randevu.OgrenciId != ogrenciId)
+                    return (false, "Yalnızca kendi randevunuzu tamamlayabilirsiniz.", null, null);
 
                 if (randevu.Durum != RandevuDurumu.Aktif)
                     return (false, "Bu randevu zaten tamamlanmış veya iptal edilmiş.", null, null);
@@ -562,7 +572,7 @@ namespace YurtCamasirhaneAdmin.Services
                 {
                     bildirim = new BildirimKaydi
                     {
-                        Id = _sonBildirimId++,
+                        Id = (_sonBildirimId++).ToString(),
                         AliciOgrenciId = siradaki.OgrenciId,
                         AliciAdSoyad = siradaki.OgrenciAdSoyad,
                         Mesaj = $"{randevu.MachineName} boşaldı! ({siradaki.Slot} seansınız için makine hazır.)",
@@ -576,22 +586,27 @@ namespace YurtCamasirhaneAdmin.Services
         }
 
         // --- Arıza Bildirimleri ---
-        public List<ArizaBildirimi> TumArizalariGetir()
+        public List<ArizaBildirimi> TumArizalariGetir(string? ogrenciId = null)
         {
             lock (_lock)
             {
-                return _arizalar.OrderByDescending(a => a.BildirimZamani).ToList();
+                var sorgu = _arizalar.AsEnumerable();
+                if (!string.IsNullOrWhiteSpace(ogrenciId))
+                    sorgu = sorgu.Where(a => a.OgrenciId == ogrenciId);
+
+                return sorgu.OrderByDescending(a => a.BildirimZamani).ToList();
             }
         }
 
-        public ArizaBildirimi ArizaBildir(string machineId, string? machineName, string issueType, string description, string? createdAt, string? bildirenOgrenci)
+        public ArizaBildirimi ArizaBildir(string machineId, string? machineName, string issueType, string description, string? createdAt, string? bildirenOgrenci, string? ogrenciId = null)
         {
             lock (_lock)
             {
                 var makine = _makineler.FirstOrDefault(m => m.Id.Equals(machineId, StringComparison.OrdinalIgnoreCase));
                 var yeniAriza = new ArizaBildirimi
                 {
-                    Id = ++_sonArizaId,
+                    Id = (++_sonArizaId).ToString(),
+                    OgrenciId = ogrenciId ?? string.Empty,
                     MachineId = makine?.Id ?? machineId,
                     MachineName = makine?.Ad ?? (string.IsNullOrWhiteSpace(machineName) ? machineId : machineName),
                     BildirenOgrenci = string.IsNullOrWhiteSpace(bildirenOgrenci) ? "Öğrenci" : bildirenOgrenci,
@@ -607,20 +622,23 @@ namespace YurtCamasirhaneAdmin.Services
             }
         }
 
-        public void ArizaDurumGuncelle(int arizaId, ArizaDurumu yeniDurum, bool makineyiBakimaAl = false, bool makineyiAc = false)
+        public bool ArizaDurumGuncelle(string arizaId, ArizaDurumu yeniDurum, bool? makineyiBakimaAl = null, bool? makineyiAc = null)
         {
             lock (_lock)
             {
                 var ariza = _arizalar.FirstOrDefault(a => a.Id == arizaId);
-                if (ariza == null) return;
+                if (ariza == null) return false;
 
                 ariza.Durum = yeniDurum;
                 ariza.CozumZamani = yeniDurum == ArizaDurumu.Cozuldu ? DateTime.Now : null;
 
                 var makine = _makineler.FirstOrDefault(m => m.Id.Equals(ariza.MachineId, StringComparison.OrdinalIgnoreCase));
-                if (makine == null) return;
+                if (makine == null) return true;
 
-                if (makineyiBakimaAl)
+                bool bakimaAl = makineyiBakimaAl ?? (yeniDurum == ArizaDurumu.Acik || yeniDurum == ArizaDurumu.Inceleniyor);
+                bool ac = makineyiAc ?? (yeniDurum == ArizaDurumu.Cozuldu);
+
+                if (bakimaAl && yeniDurum != ArizaDurumu.Cozuldu)
                 {
                     SuresiGecenRandevulariKapat();
                     makine.Durum = MakineDurumu.Bakimda;
@@ -629,19 +647,44 @@ namespace YurtCamasirhaneAdmin.Services
                         : $"{ariza.IssueType} - {ariza.Description}";
                     MakineAktifRandevulariniIptalEt(makine.Id, $"Arıza bildirimi üzerine bakıma alındı ({ariza.IssueType})");
                 }
-                else if (makineyiAc)
+                else if (ac && yeniDurum == ArizaDurumu.Cozuldu)
                 {
-                    makine.Durum = MakineDurumu.Bos;
-                    makine.ArizaNotu = null;
+                    bool baskaAcikVarMi = _arizalar.Any(a =>
+                        a.Id != ariza.Id &&
+                        a.MachineId.Equals(ariza.MachineId, StringComparison.OrdinalIgnoreCase) &&
+                        a.Durum != ArizaDurumu.Cozuldu);
+
+                    if (!baskaAcikVarMi)
+                    {
+                        makine.Durum = MakineDurumu.Bos;
+                        makine.ArizaNotu = null;
+                    }
                 }
+
+                return true;
             }
         }
 
-        public List<BildirimKaydi> TumBildirimleriGetir()
+        public List<BildirimKaydi> TumBildirimleriGetir(string? ogrenciId = null)
         {
             lock (_lock)
             {
-                return _bildirimler.OrderByDescending(b => b.OlusturmaZamani).ToList();
+                var sorgu = _bildirimler.AsEnumerable();
+                if (!string.IsNullOrWhiteSpace(ogrenciId))
+                    sorgu = sorgu.Where(b => b.AliciOgrenciId == ogrenciId);
+
+                return sorgu.OrderByDescending(b => b.OlusturmaZamani).ToList();
+            }
+        }
+
+        public bool BildirimOkunduIsaretle(string bildirimId, string ogrenciId)
+        {
+            lock (_lock)
+            {
+                var bildirim = _bildirimler.FirstOrDefault(b => b.Id == bildirimId && b.AliciOgrenciId == ogrenciId);
+                if (bildirim == null) return false;
+                bildirim.OkunduMu = true;
+                return true;
             }
         }
 
@@ -687,7 +730,7 @@ namespace YurtCamasirhaneAdmin.Services
 
                 _bildirimler.Add(new BildirimKaydi
                 {
-                    Id = _sonBildirimId++,
+                    Id = (_sonBildirimId++).ToString(),
                     AliciOgrenciId = r.OgrenciId,
                     AliciAdSoyad = r.OgrenciAdSoyad,
                     Mesaj = $"{r.MachineName} ({r.FullDateLabel} {r.Slot}) randevunuz iptal edildi ve kotanız iade edildi. Neden: {sebep}",
