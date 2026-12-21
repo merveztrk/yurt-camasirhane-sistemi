@@ -36,7 +36,7 @@ export default function AdminLogin({ theme = 'pink', onLoginSuccess, onBackToStu
                 <div className={`px-6 py-4 text-center ${t.cardHeaderPrimary}`}>
                     <h2 className="text-lg font-bold inline-flex items-center gap-2">
                         <ShieldCheck className="w-5 h-5" />
-                        <span>Beyhekim KYK — Memur Girişi</span>
+                        <span>Beyhekim Yurdu İdare Girişi</span>
                     </h2>
                 </div>
 
@@ -54,7 +54,7 @@ export default function AdminLogin({ theme = 'pink', onLoginSuccess, onBackToStu
                                 type="text"
                                 value={username}
                                 onChange={(e) => setUsername(e.target.value)}
-                                placeholder="memur"
+                                placeholder="Kullanıcı adınız"
                                 required
                                 autoFocus
                                 className={`w-full px-3.5 py-2 rounded-lg border text-sm outline-none ${t.input}`}

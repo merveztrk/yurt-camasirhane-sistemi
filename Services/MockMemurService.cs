@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using YurtCamasirhaneAdmin.Models;
@@ -141,11 +141,14 @@ namespace YurtCamasirhaneAdmin.Services
             });
         }
 
-        // --- Memur Girişi (İleride Firebase / veritabanı yetkisine bağlanacak) ---
+        // --- Memur Girişi ---
+        // DIKKAT: Burasi yalnizca UseFirebase=false iken, yerel gelistirme/demo icin calisir.
+        // Canli sistemde FirebaseMemurService kullanilir ve giris bilgileri
+        // Memur__KullaniciAdi / Memur__Sifre ortam degiskenlerinden okunur.
         public bool MemurGirisDogrula(string kullaniciAdi, string sifre)
         {
-            return string.Equals(kullaniciAdi?.Trim(), "memur", StringComparison.OrdinalIgnoreCase)
-                && sifre == "Beyhekim2026!";
+            return string.Equals(kullaniciAdi?.Trim(), "demo", StringComparison.OrdinalIgnoreCase)
+                && sifre == "demo1234";
         }
 
         // --- Acil Durum ---

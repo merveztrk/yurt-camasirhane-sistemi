@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Google.Cloud.Firestore;
 using YurtCamasirhaneAdmin.Models;
 
@@ -8,10 +8,25 @@ namespace YurtCamasirhaneAdmin.Services
     {
         private readonly FirestoreDb _db;
         private readonly ILogger? _logger;
+        private readonly string? _memurKullaniciAdi;
+        private readonly string? _memurSifre;
 
         public FirebaseMemurService(IConfiguration configuration, ILogger? logger = null)
         {
             _logger = logger;
+
+            // Memur giris bilgileri kodda tutulmaz; ortam degiskeni veya gizli ayar dosyasindan okunur.
+            // Render / sunucu tarafinda: Memur__KullaniciAdi ve Memur__Sifre
+            _memurKullaniciAdi = configuration["Memur:KullaniciAdi"];
+            _memurSifre = configuration["Memur:Sifre"];
+            if (string.IsNullOrWhiteSpace(_memurKullaniciAdi) || string.IsNullOrWhiteSpace(_memurSifre))
+            {
+                _logger?.LogWarning(
+                    "[MEMUR GIRISI] Memur:KullaniciAdi veya Memur:Sifre tanimli degil. " +
+                    "Bu ayarlar tanimlanana kadar memur girisi kabul edilmeyecek. " +
+                    "Sunucuda Memur__KullaniciAdi ve Memur__Sifre ortam degiskenlerini tanimlayin.");
+            }
+
             var projectId = configuration["Firebase:ProjectId"];
             if (string.IsNullOrWhiteSpace(projectId))
                 throw new InvalidOperationException("Firebase:ProjectId appsettings.json icinde tanimli olmalidir.");
@@ -108,7 +123,17 @@ namespace YurtCamasirhaneAdmin.Services
         public List<string> SeansSaatleri => new() { "08:00", "09:30", "11:00", "12:20", "14:00", "15:30" };
 
         public bool MemurGirisDogrula(string kullaniciAdi, string sifre)
-            => string.Equals(kullaniciAdi?.Trim(), "memur", StringComparison.OrdinalIgnoreCase) && sifre == "Beyhekim2026!";
+        {
+            // Ayar tanimli degilse hicbir giris kabul edilmez (koda gomulu yedek sifre yoktur).
+            if (string.IsNullOrWhiteSpace(_memurKullaniciAdi) || string.IsNullOrWhiteSpace(_memurSifre))
+            {
+                _logger?.LogWarning("[MEMUR GIRISI] Giris denemesi reddedildi: Memur ayarlari tanimli degil.");
+                return false;
+            }
+
+            return string.Equals(kullaniciAdi?.Trim(), _memurKullaniciAdi.Trim(), StringComparison.OrdinalIgnoreCase)
+                && sifre == _memurSifre;
+        }
 
         public YurtGenelAyarlar AyarlarGetir()
         {
